@@ -104,7 +104,7 @@ Rules:
 | `--buy-tx-cost` | 0.06 | Title deed fee (~4% if the buyer pays both sides) + agent ~2% |
 | `--sell-tx-cost` | 0.04 | Seller-side costs |
 | `--own-cost` | 0.01 | Property tax, insurance (DASK), maintenance. **Excludes aidat**, usually paid by the tenant |
-| `--stock-usd-real` | 0.05 | Only for the wealth rows; the verdict should be read from the hurdle row |
+| `--stock-usd-real` | 0.07 | S&P historical USD real average; used only for the wealth rows. The verdict is read from the hurdle row |
 | `--benchmark` | 0.07 | Historical S&P USD real return reference, not a forecast |
 | `--monthly-income`, `--budget-pct` | none, 0.5 | Optional: both sides invest what is left of income × share |
 

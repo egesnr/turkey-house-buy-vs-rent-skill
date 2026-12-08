@@ -264,7 +264,7 @@ TXT = {
         "sec_res": lambda h: f"SONUÇ (bugünün parasıyla, {h} yıl)", "r_norm": "Faiz normale dönüş",
         "r_buy": "Alıcı serveti", "r_rent": "Kiracı serveti*", "r_ver": "KARAR", "r_refi": "Refinansman",
         "none": "yok", "r_h": "Eşik (S&P $ reel)", "r_15": "  +%15 önde", "r_35": "  +%35 önde", "out": "aralık dışı",
-        "foot": lambda s: f"* S&P dolar bazında {s} reel varsayımıyla. Karar için eşik satırına bakın.",
+        "foot": lambda s: f"* S&P dolar bazında {s} reel (tarihsel ortalama) varsayımıyla. Karar için eşik satırına bakın.",
         "foot2": ["  Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,",
                   "  bu yüzden alıcı serveti senaryolar arasında az değişir."],
         "sec_read": "NASIL OKUNUR", "h": "Eşik", "read_lo": "kiracı rahat kazanır",
@@ -303,7 +303,7 @@ TXT = {
         "sec_res": lambda h: f"RESULT (today's money, {h} years)", "r_norm": "Rates normalize",
         "r_buy": "Buyer wealth", "r_rent": "Renter wealth*", "r_ver": "VERDICT", "r_refi": "Refinance",
         "none": "none", "r_h": "Hurdle (S&P $ real)", "r_15": "  +15% ahead", "r_35": "  +35% ahead", "out": "out of range",
-        "foot": lambda s: f"* Assuming {s} S&P USD real return. Read the verdict from the hurdle row.",
+        "foot": lambda s: f"* Assuming {s} S&P USD real return (historical average). Read the verdict from the hurdle row.",
         "foot2": ["  No income given: the cost difference flows into the renter's portfolio,",
                   "  so buyer wealth barely changes across scenarios."],
         "sec_read": "HOW TO READ", "h": "Hurdle", "read_lo": "renter wins comfortably",
@@ -675,7 +675,7 @@ def main():
     p.add_argument("--refi-alloc-fee", type=float, default=0.005)
     p.add_argument("--cgt-rate", type=float, default=0.20)
     p.add_argument("--fx-gap", type=float, default=0.0, help="TL'nin reel aşırı değerlenmesi (0.07 = %%7 güçlü)")
-    p.add_argument("--stock-usd-real", type=float, default=0.05)
+    p.add_argument("--stock-usd-real", type=float, default=0.07, help="Servet satırları için S&P dolar reel getirisi (varsayılan: tarihsel ortalama ~%%7)")
     p.add_argument("--benchmark", type=float, default=0.07, help="S&P tarihsel dolar reel getiri referansı")
     p.add_argument("--monthly-income", type=float, default=None)
     p.add_argument("--budget-pct", type=float, default=0.5, help="Gelirin konut+yatırıma ayrılan payı")

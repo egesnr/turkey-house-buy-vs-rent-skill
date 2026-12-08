@@ -52,21 +52,21 @@ yılda %0,2 reel getirmesi gerekiyor (tarihsel referans ~%7).
 
 ── EV VE KREDİ ─────────────────────────────────────────────
 Fiyat            8.000.000 TL     Kira            30.000 TL/ay
-Fiyat/kira       22,2 yıl         Bölge normali   19,0 yıl → PAHALI
+Fiyat/kira       22,2 yıl         Normal oran     19,0 yıl → PAHALI
 Başlangıç parası 4.480.000 TL     Aylık taksit    109.009 TL
                                                   (sabit, 120 ay, %2,60/ay)
 
 ── SONUÇ (bugünün parasıyla, 10 yıl) ───────────────────────
 Faiz normale dönüş    2. yıl       5. yıl       8. yıl       hiç          
 Alıcı serveti         6,9M         6,9M         6,9M         6,9M         
-Kiracı serveti*       10,3M        10,8M        10,8M        10,6M        
-KARAR                 KİRALA +%50  KİRALA +%57  KİRALA +%57  KİRALA +%54  
+Kiracı serveti*       12,4M        13,0M        13,0M        12,8M        
+KARAR                 KİRALA +%80  KİRALA +%88  KİRALA +%88  KİRALA +%85  
 Refinansman           2. yıl       4. yıl       4. yıl       yok          
 Eşik (S&P $ reel)     %0,8         %0,2         %0,2         %0,5         
   +%15 önde           %2,2         %1,7         %1,7         %1,9         
   +%35 önde           %3,9         %3,4         %3,4         %3,6         
 
-* S&P dolar bazında %5 reel varsayımıyla. Karar için eşik satırına bakın.
+* S&P dolar bazında %7 reel (tarihsel ortalama) varsayımıyla. Karar için eşik satırına bakın.
   Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,
   bu yüzden alıcı serveti senaryolar arasında az değişir.
 

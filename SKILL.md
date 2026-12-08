@@ -33,11 +33,28 @@ to the script with `--source key="Source, date"`.
 - If a listing URL is given, read price, district/neighbourhood (mahalle), m², rooms, building age,
   floor, site/residence, furnishing and any stated rent before asking the user.
 - Keep the target's asking price. Never replace it with an area average.
-- Rent comparables must match: **same mahalle** (widen to adjacent mahalle only if needed, and say so),
-  same building-age band (0–5 / 5–15 / 15–25 / 25+), m² within ±20%, same room count, same
-  site/residence status, similar floor and furnishing.
-- Aim for at least 8–10 comparables. Drop obvious outliers and use the median. Report sample size,
-  dates and comparability gaps. If credible comparables cannot be found, ask the user for rent.
+- **Estimate the rent with `scripts/rent_estimate.py`, never with a plain average of listings.**
+  A plain average is biased whenever the only same-mahalle listings differ from the target (often:
+  old buildings for rent, new building for sale; furnished mixed with unfurnished). The script
+  learns the mahalle's level only from that mahalle's listings, and learns the premiums for
+  building age, furnishing, elevator, parking, floor type (kot, giriş, bahçe, çatı) and size from
+  all listings in the district. The age premium between, say, 5- and 25-year-old buildings is
+  about the same in neighbouring mahalleler, so old same-mahalle listings still fix the location
+  level while the age premium comes from the district.
+- Collect rental listings for the target's **district and its neighbours** (aim for 150+; at least
+  4 in the target mahalle). For each record: rent, mahalle, net m² (or gross), building age,
+  furnished (eşyalı/eşyasız), elevator, parking, floor text, URL. Text values from listing sites
+  are accepted as-is. Same platform and date for all.
+- If the user tells you a rent they actually pay, add it as a record with `"weight": 5`: it is a
+  closed deal, listings are asking prices.
+- Run: `python3 scripts/rent_estimate.py --comps comps.json --target '{"mahalle": "...", "net": 66,
+  "age": "11-15", "furnished": false, "elevator": false, "parking": true, "floor": "Kot 1"}'`.
+  Pass the printed estimate to `--rent`, its source line to `--source rent=...`, and show the user
+  the same-mahalle listings re-priced to the target (with links) so they can check the logic.
+- When a field of the target is unclear (e.g. a kot flat that is at 3rd-floor height on the facade),
+  run both readings and report the range; use the midpoint.
+- Report the 80% range. If the buy/rent verdict flips inside it, say the result depends on rent and
+  give the break-even rent.
 - Listing prices exceed transaction prices (bargaining). Mention this when relevant.
 
 ### 2.2 Normal price/rent ratio (key `pr_normal`), REQUIRED

@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Estimate the market rent of one home from rental listings (hedonic comps).
+
+Why: a plain average of "same neighbourhood" listings is biased whenever the
+listings differ from the target home in age, furnishing, floor or size. Often
+the only same-neighbourhood listings are old buildings while the target is
+new. This script separates the two things:
+
+  * WHERE   -> a neighbourhood level, learned only from that neighbourhood's
+               listings (shrunk toward the district level when it has few);
+  * WHAT    -> premiums for age band, furnishing, elevator, parking, floor type
+               and size, learned from ALL listings in the district.
+
+The idea: the premium of a 5-year-old over a 25-year-old building is roughly
+the same in neighbouring mahalleler, even when one mahalle has no new
+buildings for rent. So old same-mahalle listings still tell us the mahalle's
+level, and the age premium comes from the district.
+
+Model (log-linear, ridge-regularised, stdlib only):
+    ln(rent) = district + mahalle_offset + b*ln(net m2)
+               + age_band + furnished + elevator + parking + floor_type
+
+Input  --comps FILE : JSON list (or JSON lines) of rental listings. Fields:
+           rent (TL/month), mahalle, net (m2; or gross), age (number or band
+           text such as "6-10", "31 ve üzeri", "0 (Oturuma Hazır)"),
+           furnished (bool or "Eşyalı"/"Eşyasız"), elevator (bool or
+           "Var"/"Yok"), parking (bool or "Kapalı Otopark"/"Yok"),
+           floor (number or text such as "Kot 1", "Bahçe Katı",
+           "Yüksek Giriş", "Çatı Katı", "3.Kat"), optional id/url/rooms,
+           optional weight (default 1). Give a real, known rent (e.g. the
+           user's own current rent) weight 5: it is a closed deal, while
+           listings are asking prices.
+       --target JSON : the home to price, same fields except rent.
+Output: estimate, 80% range, the adjustment breakdown, and every
+        same-mahalle comp re-priced to the target's attributes.
+"""
+import argparse
+import json
+import math
+import re
+import sys
+
+AGE_BANDS = ["0-5", "6-10", "11-15", "16-20", "21-30", "31+"]
+AGE_REF = "6-10"
+FLOORS = ["ara", "giris", "kot", "bahce", "cati"]
+FLOOR_REF = "ara"
+FLOOR_TR = {"ara": "ara kat", "giris": "giriş/zemin", "kot": "kot/bodrum",
+            "bahce": "bahçe katı", "cati": "çatı katı"}
+
+
+# ---------- parsing (lenient: accepts listing-site text) ----------
+def _num(x):
+    if x is None:
+        return None
+    if isinstance(x, (int, float)):
+        return float(x)
+    m = re.search(r"\d+(?:[.,]\d+)?", str(x))
+    return float(m.group().replace(",", ".")) if m else None
+
+
+def age_band(x):
+    if x is None or x == "":
+        return None
+    s = str(x).lower()
+    if "üzeri" in s or "uzeri" in s or "+" in s:
+        n = _num(s)
+        return "31+" if n is None or n >= 31 else _band(n)
+    nums = [float(v) for v in re.findall(r"\d+", s)]
+    if not nums:
+        return None
+    n = sum(nums[:2]) / len(nums[:2])
+    return _band(n)
+
+
+def _band(n):
+    if n <= 5:
+        return "0-5"
+    if n <= 10:
+        return "6-10"
+    if n <= 15:
+        return "11-15"
+    if n <= 20:
+        return "16-20"
+    if n <= 30:
+        return "21-30"
+    return "31+"
+
+
+def yesno(x, yes=("var", "evet", "eşyalı", "esyali", "true", "1", "kapalı",
+                  "kapali", "açık", "acik")):
+    if x is None or x == "":
+        return None
+    if isinstance(x, bool):
+        return x
+    s = str(x).strip().lower()
+    if s in ("yok", "hayır", "hayir", "false", "0", "eşyasız", "esyasiz",
+             "bilinmiyor", "belirtilmemiş"):
+        return False
+    return any(s.startswith(y) for y in yes)
+
+
+def floor_type(x):
+    if x is None or x == "":
+        return None
+    if isinstance(x, (int, float)):
+        return "kot" if x < 0 else ("giris" if x == 0 else "ara")
+    s = str(x).lower()
+    if "kot" in s or "bodrum" in s or "-1" in s:
+        return "kot"
+    if "bahçe" in s or "bahce" in s:
+        return "bahce"
+    if "giriş" in s or "giris" in s or "zemin" in s:
+        return "giris"
+    if "çatı" in s or "cati" in s:
+        return "cati"
+    return "ara"
+
+
+def normalise(r):
+    net = _num(r.get("net"))
+    gross = _num(r.get("gross") or r.get("brut"))
+    if not net and gross:
+        net = gross * 0.85
+    return {
+        "id": r.get("id", ""), "url": r.get("url", ""),
+        "rooms": r.get("rooms", ""),
+        "mahalle": (r.get("mahalle") or "").strip(),
+        "rent": _num(r.get("rent")), "net": net,
+        "age": age_band(r.get("age")),
+        "furnished": yesno(r.get("furnished")),
+        "elevator": yesno(r.get("elevator")),
+        "parking": yesno(r.get("parking")),
+        "floor": floor_type(r.get("floor")),
+        "weight": float(r.get("weight") or 1.0),
+    }
+
+
+# ---------- tiny linear algebra ----------
+def solve(A, b):
+    n = len(A)
+    M = [row[:] + [b[i]] for i, row in enumerate(A)]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(M[r][c]))
+        M[c], M[p] = M[p], M[c]
+        piv = M[c][c]
+        if abs(piv) < 1e-12:
+            continue
+        for j in range(c, n + 1):
+            M[c][j] /= piv
+        for r in range(n):
+            if r != c and M[r][c]:
+                f = M[r][c]
+                for j in range(c, n + 1):
+                    M[r][j] -= f * M[c][j]
+    return [M[i][n] for i in range(n)]
+
+
+# ---------- model ----------
+class Hedonic:
+    def __init__(self, comps, lam_mahalle=3.0, lam_attr=0.5):
+        self.comps = [c for c in comps if c["rent"] and c["net"] and c["net"] > 15]
+        if len(self.comps) < 8:
+            sys.exit("HATA: en az 8 kiralık ilan gerekli (gelen: %d)." % len(self.comps))
+        self.mahs = sorted({c["mahalle"] for c in self.comps})
+        self.lnm = sum(math.log(c["net"]) for c in self.comps) / len(self.comps)
+        self.names = (["intercept", "ln_net"]
+                      + ["mah:" + m for m in self.mahs]
+                      + ["age:" + a for a in AGE_BANDS if a != AGE_REF]
+                      + ["furnished", "elevator", "parking"]
+                      + ["floor:" + f for f in FLOORS if f != FLOOR_REF])
+        self.idx = {n: i for i, n in enumerate(self.names)}
+        lam = [0.0, 0.05] + [lam_mahalle] * len(self.mahs) + \
+              [lam_attr] * (len(self.names) - 2 - len(self.mahs))
+        X = [self.row(c) for c in self.comps]
+        y = [math.log(c["rent"]) for c in self.comps]
+        w = [c["weight"] for c in self.comps]
+        p = len(self.names)
+        A = [[sum(wi * x[i] * x[j] for x, wi in zip(X, w)) + (lam[i] if i == j else 0.0)
+              for j in range(p)] for i in range(p)]
+        b = [sum(wi * x[i] * yy for x, yy, wi in zip(X, y, w)) for i in range(p)]
+        self.beta = solve(A, b)
+        res = [yy - self.dot(x) for x, yy in zip(X, y)]
+        dof = max(len(y) - min(p, len(y) // 2), 1)
+        self.sd = math.sqrt(sum(r * r for r in res) / dof)
+
+    def row(self, c):
+        x = [0.0] * len(self.names)
+        x[0] = 1.0
+        x[1] = math.log(c["net"]) - self.lnm
+        k = "mah:" + c["mahalle"]
+        if k in self.idx:
+            x[self.idx[k]] = 1.0
+        if c["age"] and c["age"] != AGE_REF:
+            x[self.idx["age:" + c["age"]]] = 1.0
+        for f in ("furnished", "elevator", "parking"):
+            if c[f] is True:
+                x[self.idx[f]] = 1.0
+        if c["floor"] and c["floor"] != FLOOR_REF:
+            x[self.idx["floor:" + c["floor"]]] = 1.0
+        return x
+
+    def dot(self, x):
+        return sum(a * b for a, b in zip(x, self.beta))
+
+    def coef(self, name):
+        return self.beta[self.idx[name]] if name in self.idx else 0.0
+
+    def predict(self, c):
+        return math.exp(self.dot(self.row(c)))
+
+    def reprice(self, comp, target):
+        """Move one comp to the target's attributes (keep its location)."""
+        t = dict(target)
+        t["mahalle"] = comp["mahalle"]
+        return comp["rent"] * self.predict(t) / self.predict(comp)
+
+
+def pct(x):
+    return "%+.0f%%" % ((math.exp(x) - 1) * 100)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--comps", required=True)
+    ap.add_argument("--target", required=True, help="JSON object or @file")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    raw = open(a.comps, encoding="utf-8").read().strip()
+    rows = json.loads(raw) if raw.startswith("[") else \
+        [json.loads(l) for l in raw.splitlines() if l.strip()]
+    comps = [normalise(r) for r in rows]
+    tj = open(a.target[1:], encoding="utf-8").read() if a.target.startswith("@") else a.target
+    tgt = normalise(json.loads(tj))
+    for k, v in (("age", AGE_REF), ("floor", FLOOR_REF)):
+        if tgt[k] is None:
+            tgt[k] = v
+    for k in ("furnished", "elevator", "parking"):
+        if tgt[k] is None:
+            tgt[k] = False
+
+    m = Hedonic(comps)
+    est = m.predict(tgt)
+    lo, hi = est * math.exp(-1.28 * m.sd), est * math.exp(1.28 * m.sd)
+    same = [c for c in m.comps if c["mahalle"] == tgt["mahalle"]]
+    rep = sorted(((m.reprice(c, tgt), c) for c in same), key=lambda t: t[0])
+    med_rep = rep[len(rep) // 2][0] if rep else None
+    if same:
+        loc = "mahalle düzeyi (%d ilan, ilçe ortalamasına göre %s)" % (
+            len(same), pct(m.coef("mah:" + tgt["mahalle"])))
+    else:
+        loc = "mahallede kiralık ilan yok: ilçe ortalaması kullanıldı"
+
+    br = [("Konum", loc)]
+    br.append(("Büyüklük", "%d m² net (her %%10 büyüklük ≈ %s kira)"
+               % (tgt["net"], pct(m.coef("ln_net") * math.log(1.1)))))
+    br.append(("Bina yaşı", "%s yaş bandı: 6–10 yaşa göre %s" % (
+        tgt["age"], pct(m.coef("age:" + tgt["age"])) if tgt["age"] != AGE_REF else "±0%")))
+    for f, tr in (("furnished", "Eşyalı"), ("elevator", "Asansör"), ("parking", "Otopark")):
+        br.append((tr, "%s (olsaydı/olmasaydı farkı %s)" % ("var" if tgt[f] else "yok", pct(m.coef(f)))))
+    br.append(("Kat", "%s: ara kata göre %s" % (
+        FLOOR_TR[tgt["floor"]],
+        pct(m.coef("floor:" + tgt["floor"])) if tgt["floor"] != FLOOR_REF else "±0%")))
+
+    out = {
+        "estimate": round(est, -2), "range80": [round(lo, -2), round(hi, -2)],
+        "same_mahalle_repriced_median": round(med_rep, -2) if med_rep else None,
+        "n_comps": len(m.comps), "n_same_mahalle": len(same),
+        "premiums": {n: round(math.exp(m.coef(n)) - 1, 3) for n in m.names
+                     if not n.startswith("mah:") and n not in ("intercept",)},
+        "breakdown": br,
+        "same_mahalle": [{"id": c["id"], "url": c["url"], "rent": c["rent"],
+                          "net": c["net"], "age": c["age"], "furnished": c["furnished"],
+                          "floor": c["floor"], "repriced": round(r, -2)} for r, c in rep],
+    }
+    src = ("Hedonik kira tahmini (scripts/rent_estimate.py): %d kiralık ilan; mahalle düzeyi "
+           "%d ilandan, yaş/eşya/asansör/otopark/kat etkileri ilçe genelinden. "
+           "Tahmin %s TL (80%% aralık %s–%s)." % (
+               len(m.comps), len(same), f"{out['estimate']:,.0f}".replace(",", "."),
+               f"{out['range80'][0]:,.0f}".replace(",", "."),
+               f"{out['range80'][1]:,.0f}".replace(",", ".")))
+    out["source_text"] = src
+    if a.json:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return
+    f = lambda v: f"{v:,.0f}".replace(",", ".")
+    print("KİRA TAHMİNİ: %s TL/ay   (80%% aralık %s – %s)" % (f(est), f(lo), f(hi)))
+    for k, v in br:
+        print("  %-10s %s" % (k, v))
+    print("\nİLÇE GENELİNDEN ÖĞRENİLEN FARKLAR (6–10 yaş, eşyasız, asansörsüz, otoparksız ara kata göre):")
+    print("  yaş: " + ", ".join("%s %s" % (a, pct(m.coef("age:" + a)) if a != AGE_REF else "%s ±0%%" % a)
+                                 for a in AGE_BANDS).replace("±0% ±0%", "±0%"))
+    print("  eşyalı %s · asansör %s · otopark %s · kot %s · giriş %s · bahçe %s · çatı %s" % (
+        pct(m.coef("furnished")), pct(m.coef("elevator")), pct(m.coef("parking")),
+        pct(m.coef("floor:kot")), pct(m.coef("floor:giris")), pct(m.coef("floor:bahce")),
+        pct(m.coef("floor:cati"))))
+    if rep:
+        print("\nAYNI MAHALLEDEKİ İLANLAR, hedef evin özelliklerine taşınmış:")
+        for r, c in rep:
+            print("  %8s TL  → %8s TL   %3d m², %s yaş, %s, %s  %s" % (
+                f(c["rent"]), f(r), c["net"], c["age"] or "?",
+                "eşyalı" if c["furnished"] else "eşyasız",
+                FLOOR_TR.get(c["floor"] or "ara"), c["url"] or c["id"]))
+        print("  Medyan: %s TL" % f(med_rep))
+    print("\n--source \"rent=%s\"" % src)
+
+
+if __name__ == "__main__":
+    main()

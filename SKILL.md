@@ -115,6 +115,7 @@ python3 scripts/buy_vs_rent.py \
   --source fx="TCMB REK Kasım 2026 / 15 yıllık ortalama"
 ```
 
+`--lang en` prints the report in English (default `tr`); use the language the user writes in.
 `--warning "..."` adds a line to the report's warnings. `--json` prints machine-readable results instead
 of the report. If the script prints `HATA:`, fix the arguments and rerun. Never edit the script.
 
@@ -122,7 +123,7 @@ of the report. If the script prints `HATA:`, fix the arguments and rerun. Never 
 
 1. Show the script's report **exactly as printed, inside a code block**. Do not reformat, translate,
    reorder, round or summarise it into a different table.
-2. Below it, write **at most three sentences** in Turkish: the main driver of the result and the single
+2. Below it, write **at most three sentences** in the report's language: the main driver of the result and the single
    assumption most worth double-checking. No new numbers that are not in the report.
 3. If the user lacks a target property or wants to explore, offer `ui/playground.html`.
 4. Never present the verdict as certain; the report already states it is scenario analysis.

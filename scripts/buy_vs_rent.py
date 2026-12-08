@@ -37,26 +37,38 @@ REALISTIC_MIN, REALISTIC_MAX = -0.30, 0.40
 
 
 # ───────────────────────── biçimlendirme yardımcıları ─────────────────────────
+LANG = "tr"
+
+
+def _n(x, d):
+    s = f"{x:,.{d}f}"
+    if LANG == "tr":
+        s = s.replace(",", "§").replace(".", ",").replace("§", ".")
+    return s
+
+
 def tl(x):
-    s = f"{abs(x):,.0f}".replace(",", ".")
-    return ("-" if x < 0 else "") + s + " TL"
+    return ("-" if x < 0 else "") + _n(abs(x), 0) + " TL"
 
 
 def mn(x):
-    return f"{x/1e6:,.1f}M".replace(".", ",")
+    return _n(x / 1e6, 1) + "M"
 
 
 def pct(x, d=1):
-    s = f"{abs(x)*100:.{d}f}".replace(".", ",")
-    return ("-%" if x < 0 else "%") + s
+    v = _n(abs(x) * 100, d)
+    v = ("%" + v) if LANG == "tr" else (v + "%")
+    return ("-" if x < 0 else "") + v
 
 
 def num(x, d=1):
-    return f"{x:.{d}f}".replace(".", ",")
+    return _n(x, d)
 
 
 def scen_label(n):
-    return "hiç" if n is None else f"{n}. yıl"
+    if LANG == "tr":
+        return "hiç" if n is None else f"{n}. yıl"
+    return "never" if n is None else f"year {n}"
 
 
 # ───────────────────────────────── finans ─────────────────────────────────
@@ -230,148 +242,186 @@ def line(ch="─", title=None):
     return ch * W
 
 
+TXT = {
+    "tr": {
+        "title": "EV AL mı, KİRADA KAL mı?", "RENT": "KİRALA", "BUY": "AL", "TIE": "BERABERE",
+        "all": lambda n, v: f"SONUÇ: {n} senaryonun {n}'ünde {v}.",
+        "mix": lambda n, k, v: f"SONUÇ: {n} senaryonun {k}'ünde {v}; karar normalleşme hızına bağlı.",
+        "sat_hi": "Ana senaryoda (5. yıl) kiracının gerçekçi bir getiriyle alıcıyı yakalaması mümkün değil.",
+        "sat_lo": "Ana senaryoda (5. yıl) kiracı negatif getiriyle bile önde.",
+        "hur1": "Ana senaryoda (5. yıl) kiracının yakalaması için S&P'nin dolar bazında",
+        "hur2": lambda h, b: f"yılda {h} reel getirmesi gerekiyor (tarihsel referans ~{b}).",
+        "sec_home": "EV VE KREDİ", "price": "Fiyat", "rent": "Kira", "permo": "/ay", "pr": "Fiyat/kira", "yr": "yıl",
+        "norm": "Bölge normali", "EXP": "PAHALI", "CHP": "UCUZ", "NRM": "NORMAL", "start": "Başlangıç parası",
+        "pmt": "Aylık taksit", "fixed": lambda m, r: f"(sabit, {m} ay, {r}/ay)", "ratio": "Taksit / gelir",
+        "budget": "Konut bütçesi", "budget_v": lambda p: f"gelirin {p}'i",
+        "sec_res": lambda h: f"SONUÇ (bugünün parasıyla, {h} yıl)", "r_norm": "Faiz normale dönüş",
+        "r_buy": "Alıcı serveti", "r_rent": "Kiracı serveti*", "r_ver": "KARAR", "r_refi": "Refinansman",
+        "none": "yok", "r_h": "Eşik (S&P $ reel)", "r_15": "  +%15 önde", "r_35": "  +%35 önde", "out": "aralık dışı",
+        "foot": lambda s: f"* S&P dolar bazında {s} reel varsayımıyla. Karar için eşik satırına bakın.",
+        "foot2": ["  Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,",
+                  "  bu yüzden alıcı serveti senaryolar arasında az değişir."],
+        "sec_read": "NASIL OKUNUR", "h": "Eşik", "read_lo": "kiracı rahat kazanır",
+        "read_md": "tarihsel ortalamaya yakın, belirsiz", "read_hi": "almak mantıklı",
+        "sec_sens": "DUYARLILIK (ana senaryo, normal fiyat/kira)", "sens": lambda p, v, h: f"{p} yıl → {v}, eşik {h}",
+        "sec_ass": "VARSAYIMLAR VE KAYNAKLAR", "nosrc": "[kaynak yok]", "calc": "hesaplanan", "assume": "varsayım",
+        "k": ["Kredi faizi", "Enflasyon", "Reel kredi faizi", "Kur sapması", "Kira emsali", "Normal oran", "Reel büyüme", "Maliyetler"],
+        "mort": lambda m, y: f"{m}/ay (yıllık {y})", "fx_s": lambda g, y: f"TL {g} güçlü (yılda {y})",
+        "fx_w": lambda g, y: f"TL {g} zayıf (yılda {y})", "fx_0": "sapma yok",
+        "prn": lambda p, y: f"{p} yıl, {y} yılda", "growth": lambda g, d: f"kira/ev/maaş {g}, yıpranma {d}",
+        "costs": lambda b, s, o: f"alım {b}, satış {s}, sahiplik {o}/yıl",
+        "sec_warn": "UYARILAR", "w_flip": lambda f: f"Karar normalleşme hızına göre değişiyor ({f}).",
+        "w_pr": "Karar normal fiyat/kira varsayımına duyarlı; bölge normali dikkatle doğrulanmalı.",
+        "w_bud": "Bazı yıllarda bütçe giderleri karşılamıyor; aradaki fark portföyden karşılandı.",
+        "w_tax": "5 yıldan önce satış: değer artış kazancı vergisi uygulandı (basitleştirilmiş, tek oran).",
+        "w_src": "Hiçbir girdi için kaynak verilmedi; sonuç doğrulanmamış varsayımlara dayanıyor.", "w_none": "Yok.",
+        "end": "Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.",
+    },
+    "en": {
+        "title": "BUY or RENT?", "RENT": "RENT", "BUY": "BUY", "TIE": "TIE",
+        "all": lambda n, v: f"RESULT: {v} in {n} of {n} scenarios.",
+        "mix": lambda n, k, v: f"RESULT: {v} in {k} of {n} scenarios; depends on how fast rates normalize.",
+        "sat_hi": "Main scenario (year 5): no realistic return lets the renter catch up with the buyer.",
+        "sat_lo": "Main scenario (year 5): the renter is ahead even with negative returns.",
+        "hur1": "Main scenario (year 5): to catch up, the renter needs the S&P to return",
+        "hur2": lambda h, b: f"{h} real per year in USD (historical reference ~{b}).",
+        "sec_home": "HOME AND MORTGAGE", "price": "Price", "rent": "Rent", "permo": "/mo", "pr": "Price/rent", "yr": "yrs",
+        "norm": "District norm", "EXP": "EXPENSIVE", "CHP": "CHEAP", "NRM": "FAIR", "start": "Starting money",
+        "pmt": "Monthly payment", "fixed": lambda m, r: f"(fixed, {m} months, {r}/mo)", "ratio": "Payment/income",
+        "budget": "Housing budget", "budget_v": lambda p: f"{p} of income",
+        "sec_res": lambda h: f"RESULT (today's money, {h} years)", "r_norm": "Rates normalize",
+        "r_buy": "Buyer wealth", "r_rent": "Renter wealth*", "r_ver": "VERDICT", "r_refi": "Refinance",
+        "none": "none", "r_h": "Hurdle (S&P $ real)", "r_15": "  +15% ahead", "r_35": "  +35% ahead", "out": "out of range",
+        "foot": lambda s: f"* Assuming {s} S&P USD real return. Read the verdict from the hurdle row.",
+        "foot2": ["  No income given: the cost difference flows into the renter's portfolio,",
+                  "  so buyer wealth barely changes across scenarios."],
+        "sec_read": "HOW TO READ", "h": "Hurdle", "read_lo": "renter wins comfortably",
+        "read_md": "near the historical average, uncertain", "read_hi": "buying makes sense",
+        "sec_sens": "SENSITIVITY (main scenario, normal price/rent)", "sens": lambda p, v, h: f"{p} yrs → {v}, hurdle {h}",
+        "sec_ass": "ASSUMPTIONS AND SOURCES", "nosrc": "[no source]", "calc": "calculated", "assume": "assumption",
+        "k": ["Mortgage rate", "Inflation", "Real mortgage", "FX gap", "Rent comps", "Normal ratio", "Real growth", "Costs"],
+        "mort": lambda m, y: f"{m}/mo (annual {y})", "fx_s": lambda g, y: f"TL {g} strong ({y}/yr)",
+        "fx_w": lambda g, y: f"TL {g} weak ({y}/yr)", "fx_0": "no gap",
+        "prn": lambda p, y: f"{p} yrs, over {y} yrs", "growth": lambda g, d: f"rent/home/pay {g}, ageing {d}",
+        "costs": lambda b, s, o: f"buy {b}, sell {s}, own {o}/yr",
+        "sec_warn": "WARNINGS", "w_flip": lambda f: f"The verdict changes with normalization speed ({f}).",
+        "w_pr": "The verdict is sensitive to the normal price/rent ratio; verify the district norm carefully.",
+        "w_bud": "In some years the budget does not cover costs; the shortfall was drawn from the portfolio.",
+        "w_tax": "Sale within 5 years: capital gains tax applied (simplified, single rate).",
+        "w_src": "No sources were given for any input; the result rests on unverified assumptions.", "w_none": "None.",
+        "end": "Scenario analysis; not a forecast or personal investment advice.",
+    },
+}
+
+
 def report(a, results, sens, sources):
+    t = TXT[LANG]
+    V = lambda v: t["RENT"] if v == "KİRALA" else t["BUY"]
     main = next(r for r in results if r["n"] == MAIN_SCENARIO)
-    out = []
-    out.append("═" * W)
-    out.append("EV AL mı, KİRADA KAL mı?" + (f" — {a.title}" if a.title else ""))
-    out.append("═" * W)
-    out.append("")
+    out = ["═" * W, t["title"] + (f" — {a.title}" if a.title else ""), "═" * W, ""]
 
-    # SONUÇ
+    n = len(results)
     n_rent = sum(1 for r in results if r["verdict"] == "KİRALA")
-    n_buy = len(results) - n_rent
-    if n_rent == len(results):
-        head = f"SONUÇ: {len(results)} senaryonun {len(results)}'ünde KİRALA."
-    elif n_buy == len(results):
-        head = f"SONUÇ: {len(results)} senaryonun {len(results)}'ünde AL."
+    n_buy = n - n_rent
+    if n_rent == n or n_buy == n:
+        out.append(t["all"](n, V(results[0]["verdict"])))
     else:
-        maj = "KİRALA" if n_rent >= n_buy else "AL"
-        head = f"SONUÇ: {len(results)} senaryonun {max(n_rent, n_buy)}'ünde {maj}; karar normalleşme hızına bağlı."
-    out.append(head)
+        out.append(t["mix"](n, max(n_rent, n_buy), t["RENT"] if n_rent >= n_buy else t["BUY"]))
     h, sat = main["hurdles"][1.0]
-    bench = pct(a.benchmark, 0)
     if sat and h >= REALISTIC_MAX:
-        out.append("Ana senaryoda (5. yıl) kiracının gerçekçi bir getiriyle alıcıyı yakalaması mümkün değil.")
+        out.append(t["sat_hi"])
     elif sat:
-        out.append("Ana senaryoda (5. yıl) kiracı negatif getiriyle bile önde.")
+        out.append(t["sat_lo"])
     else:
-        out.append(f"Ana senaryoda (5. yıl) kiracının yakalaması için S&P'nin dolar bazında")
-        out.append(f"yılda {pct(h)} reel getirmesi gerekiyor (tarihsel referans ~{bench}).")
+        out.append(t["hur1"])
+        out.append(t["hur2"](pct(h), pct(a.benchmark, 0)))
     out.append("")
 
-    # EV VE KREDİ
     pr_now = a.price / (a.rent * 12)
-    status = "PAHALI" if pr_now > a.pr_normal * 1.03 else ("UCUZ" if pr_now < a.pr_normal * 0.97 else "NORMAL")
+    status = t["EXP"] if pr_now > a.pr_normal * 1.03 else (t["CHP"] if pr_now < a.pr_normal * 0.97 else t["NRM"])
     pmt = annuity(a.price * (1 - a.down_pct), a.mortgage_monthly, a.term * 12)
     upfront = a.price * (a.down_pct + a.buy_tx_cost)
-    out.append(line(title="EV VE KREDİ"))
-    out.append(f"{'Fiyat':<17}{tl(a.price):<17}{'Kira':<14}{tl(a.rent)}/ay")
-    out.append(f"{'Fiyat/kira':<17}{(num(pr_now) + ' yıl'):<17}{'Bölge normali':<14}{num(a.pr_normal)} yıl → {status}")
-    out.append(f"{'Başlangıç parası':<17}{tl(upfront):<17}{'Aylık taksit':<14}{tl(pmt)}")
-    out.append(f"{'':<17}{'':<17}{'':<14}(sabit, {a.term*12} ay, %{num(a.mortgage_monthly*100, 2)}/ay)")
+    out.append(line(title=t["sec_home"]))
+    out.append(f"{t['price']:<17}{tl(a.price):<17}{t['rent']:<16}{tl(a.rent)}{t['permo']}")
+    out.append(f"{t['pr']:<17}{(num(pr_now) + ' ' + t['yr']):<17}{t['norm']:<16}{num(a.pr_normal)} {t['yr']} → {status}")
+    out.append(f"{t['start']:<17}{tl(upfront):<17}{t['pmt']:<16}{tl(pmt)}")
+    out.append(f"{'':<50}{t['fixed'](a.term * 12, pct(a.mortgage_monthly, 2))}")
     if a.monthly_income:
-        ratio = pmt / a.monthly_income
-        out.append(f"{'Taksit / gelir':<17}{pct(ratio, 0):<17}{'Konut bütçesi':<14}gelirin {pct(a.budget_pct, 0)}'i")
+        out.append(f"{t['ratio']:<17}{pct(pmt / a.monthly_income, 0):<17}{t['budget']:<16}{t['budget_v'](pct(a.budget_pct, 0))}")
     out.append("")
 
-    # SONUÇ TABLOSU
-    out.append(line(title=f"SONUÇ (bugünün parasıyla, {a.hold} yıl)"))
-    c0 = 22
-    cw = 13
+    out.append(line(title=t["sec_res"](a.hold)))
+    c0, cw = 22, 13
 
     def row(label, cells):
         return f"{label:<{c0}}" + "".join(f"{c:<{cw}}" for c in cells)
 
-    out.append(row("Faiz normale dönüş", [scen_label(r["n"]) for r in results]))
-    out.append(row("Alıcı serveti", [mn(r["res"]["buyer"]) for r in results]))
-    out.append(row("Kiracı serveti*", [mn(r["res"]["renter"]) for r in results]))
-    out.append(row("KARAR", [("BERABERE" if r["margin"] < 0.01 else f"{r['verdict']} +{pct(r['margin'], 0)}") for r in results]))
-    out.append(row("Refinansman", [(f"{r['refi_year']}. yıl" if r["refi_year"] else "yok") for r in results]))
-
     def hcell(hs):
-        x, s = hs
-        if s:
-            return "aralık dışı"
-        return pct(x)
-    out.append(row("Eşik (S&P $ reel)", [hcell(r["hurdles"][1.0]) for r in results]))
-    out.append(row("  +%15 önde", [hcell(r["hurdles"][1.15]) for r in results]))
-    out.append(row("  +%35 önde", [hcell(r["hurdles"][1.35]) for r in results]))
+        return t["out"] if hs[1] else pct(hs[0])
+
+    out.append(row(t["r_norm"], [scen_label(r["n"]) for r in results]))
+    out.append(row(t["r_buy"], [mn(r["res"]["buyer"]) for r in results]))
+    out.append(row(t["r_rent"], [mn(r["res"]["renter"]) for r in results]))
+    out.append(row(t["r_ver"], [(t["TIE"] if r["margin"] < 0.01 else f"{V(r['verdict'])} +{pct(r['margin'], 0)}") for r in results]))
+    out.append(row(t["r_refi"], [(scen_label(r["refi_year"]) if r["refi_year"] else t["none"]) for r in results]))
+    out.append(row(t["r_h"], [hcell(r["hurdles"][1.0]) for r in results]))
+    out.append(row(t["r_15"], [hcell(r["hurdles"][1.15]) for r in results]))
+    out.append(row(t["r_35"], [hcell(r["hurdles"][1.35]) for r in results]))
     out.append("")
-    out.append(f"* S&P dolar bazında {pct(a.stock_usd_real, 0)} reel varsayımıyla. Karar için eşik satırına bakın.")
+    out.append(t["foot"](pct(a.stock_usd_real, 0)))
     if not a.monthly_income:
-        out.append("  Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,")
-        out.append("  bu yüzden alıcı serveti senaryolar arasında az değişir.")
+        out.extend(t["foot2"])
     out.append("")
 
-    # NASIL OKUNUR
-    lo_b = a.benchmark - 0.02
-    out.append(line(title="NASIL OKUNUR"))
-    out.append(f"Eşik < {pct(lo_b, 0)}  → kiracı rahat kazanır")
-    out.append(f"Eşik {pct(lo_b, 0)}–{pct(a.benchmark, 0)} → tarihsel ortalamaya yakın, belirsiz")
-    out.append(f"Eşik > {pct(a.benchmark, 0)}  → almak mantıklı")
-    out.append("")
-
-    # DUYARLILIK
-    out.append(line(title="DUYARLILIK (ana senaryo, normal fiyat/kira)"))
-    cells = []
+    out.append(line(title=t["sec_sens"]))
     for prn, r in sens:
-        x, s = r["hurdles"][1.0]
-        cells.append(f"{num(prn)} yıl → {r['verdict']}, eşik {('aralık dışı' if s else pct(x))}")
-    for c in cells:
-        out.append(c)
+        x, s_ = r["hurdles"][1.0]
+        out.append(t["sens"](num(prn), V(r["verdict"]), t["out"] if s_ else pct(x)))
     out.append("")
 
-    # VARSAYIMLAR
     r0 = (1 + a.annual_nominal) / (1 + a.infl_now) - 1
     fx_ann = (1 + a.fx_gap) ** (1 / a.hold) - 1
     if a.fx_gap > 0:
-        fx_txt = f"TL {pct(a.fx_gap, 0)} güçlü (yılda {pct(fx_ann)})"
+        fx_txt = t["fx_s"](pct(a.fx_gap, 0), pct(fx_ann))
     elif a.fx_gap < 0:
-        fx_txt = f"TL {pct(-a.fx_gap, 0)} zayıf (yılda {pct(fx_ann)})"
+        fx_txt = t["fx_w"](pct(-a.fx_gap, 0), pct(fx_ann))
     else:
-        fx_txt = "sapma yok"
+        fx_txt = t["fx_0"]
+    k = t["k"]
     rows = [
-        ("Kredi faizi", f"%{num(a.mortgage_monthly*100, 2)}/ay (yıllık {pct(a.annual_nominal)})", sources.get("mortgage", "")),
-        ("Enflasyon", f"{pct(a.infl_now, 0)} → {pct(a.infl_long, 0)}", sources.get("inflation", "")),
-        ("Reel kredi faizi", f"{pct(r0)} → {pct(a.real_normal)}", sources.get("real_normal", "hesaplanan")),
-        ("Kur sapması", fx_txt, sources.get("fx", "")),
-        ("Kira emsali", f"{tl(a.rent)}/ay", sources.get("rent", "")),
-        ("Normal oran", f"{num(a.pr_normal)} yıl, {a.pr_close_years} yılda", sources.get("pr_normal", "")),
-        ("Reel büyüme", f"kira/ev/maaş {pct(a.real_growth)}, yıpranma {pct(a.depreciation)}", sources.get("growth", "varsayım")),
-        ("Maliyetler", f"alım {pct(a.buy_tx_cost, 0)}, satış {pct(a.sell_tx_cost, 0)}, sahiplik {pct(a.own_cost)}/yıl", sources.get("costs", "")),
+        (k[0], t["mort"](pct(a.mortgage_monthly, 2), pct(a.annual_nominal)), sources.get("mortgage", "")),
+        (k[1], f"{pct(a.infl_now, 0)} → {pct(a.infl_long, 0)}", sources.get("inflation", "")),
+        (k[2], f"{pct(r0)} → {pct(a.real_normal)}", sources.get("real_normal", t["calc"])),
+        (k[3], fx_txt, sources.get("fx", "")),
+        (k[4], f"{tl(a.rent)}{t['permo']}", sources.get("rent", "")),
+        (k[5], t["prn"](num(a.pr_normal), a.pr_close_years), sources.get("pr_normal", "")),
+        (k[6], t["growth"](pct(a.real_growth), pct(a.depreciation)), sources.get("growth", t["assume"])),
+        (k[7], t["costs"](pct(a.buy_tx_cost, 0), pct(a.sell_tx_cost, 0), pct(a.own_cost)), sources.get("costs", "")),
     ]
-    out.append(line(title="VARSAYIMLAR VE KAYNAKLAR"))
-    for k, v, s in rows:
-        out.append(f"{k:<17}{v:<40}{('[' + s + ']') if s else '[kaynak yok]'}")
-    extra = [k for k in sources if k not in {"mortgage", "inflation", "real_normal", "fx", "rent", "pr_normal", "growth", "costs"}]
-    for k in extra:
-        out.append(f"{k:<17}{sources[k]}")
+    out.append(line(title=t["sec_ass"]))
+    for kk, v, s_ in rows:
+        out.append(f"{kk:<17}{v:<40}{('[' + s_ + ']') if s_ else t['nosrc']}")
+    known = {"mortgage", "inflation", "real_normal", "fx", "rent", "pr_normal", "growth", "costs"}
+    for kk in sources:
+        if kk not in known:
+            out.append(f"{kk:<17}{sources[kk]}")
     out.append("")
 
-    # UYARILAR
     warns = list(a.warning)
     if len({r["verdict"] for r in results}) > 1:
-        flips = ", ".join(f"{scen_label(r['n'])}: {r['verdict']}" for r in results)
-        warns.append(f"Karar normalleşme hızına göre değişiyor ({flips}).")
-    if len({r['verdict'] for _, r in sens}) > 1:
-        warns.append("Karar normal fiyat/kira varsayımına duyarlı; bölge normali dikkatle doğrulanmalı.")
-    for r in results:
-        if r["res"]["budget_short"]:
-            warns.append("Bazı yıllarda bütçe giderleri karşılamıyor; aradaki fark portföyden karşılandı.")
-            break
+        warns.append(t["w_flip"](", ".join(f"{scen_label(r['n'])}: {V(r['verdict'])}" for r in results)))
+    if len({r["verdict"] for _, r in sens}) > 1:
+        warns.append(t["w_pr"])
+    if any(r["res"]["budget_short"] for r in results):
+        warns.append(t["w_bud"])
     if a.hold < 5:
-        warns.append("5 yıldan önce satış: değer artış kazancı vergisi uygulandı (basitleştirilmiş, tek oran).")
+        warns.append(t["w_tax"])
     if not sources:
-        warns.append("Hiçbir girdi için kaynak verilmedi; sonuç doğrulanmamış varsayımlara dayanıyor.")
-    out.append(line(title="UYARILAR"))
-    if warns:
-        for w in warns:
-            out.append(f"• {w}")
-    else:
-        out.append("• Yok.")
+        warns.append(t["w_src"])
+    out.append(line(title=t["sec_warn"]))
+    out.extend(f"• {w}" for w in warns) if warns else out.append(f"• {t['w_none']}")
     out.append("═" * W)
-    out.append(f"Model v{VERSION}. Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.")
+    out.append(f"Model v{VERSION}. {t['end']}")
     return "\n".join(out)
 
 
@@ -403,8 +453,11 @@ def main():
     p.add_argument("--title", type=str, default="")
     p.add_argument("--source", action="append", default=[], help="anahtar=kaynak; anahtarlar: mortgage, inflation, real_normal, fx, rent, pr_normal, growth, costs")
     p.add_argument("--warning", action="append", default=[], help="Rapora eklenecek uyarı")
+    p.add_argument("--lang", choices=["tr", "en"], default="tr", help="Rapor dili / report language")
     p.add_argument("--json", action="store_true", help="Raporu değil makine okunur JSON çıktısını bas")
     a = p.parse_args()
+    global LANG
+    LANG = a.lang
     validate(a)
     a.annual_nominal = (1 + a.mortgage_monthly) ** 12 - 1
     sources = dict(s.split("=", 1) for s in a.source)

@@ -20,7 +20,7 @@ same whichever model runs it.
   </a>
 </p>
 
-The playground is a JavaScript port of the same engine, verified numerically against the Python script.
+The playground is a JavaScript port of the same engine, verified numerically against the Python script. It has a TR / EN language switch.
 
 ---
 
@@ -47,10 +47,10 @@ Ana senaryoda (5. yıl) kiracının yakalaması için S&P'nin dolar bazında
 yılda %0,2 reel getirmesi gerekiyor (tarihsel referans ~%7).
 
 ── EV VE KREDİ ─────────────────────────────────────────────
-Fiyat            8.000.000 TL     Kira          30.000 TL/ay
-Fiyat/kira       22,2 yıl         Bölge normali 19,0 yıl → PAHALI
-Başlangıç parası 4.480.000 TL     Aylık taksit  109.009 TL
-                                                (sabit, 120 ay, %2,60/ay)
+Fiyat            8.000.000 TL     Kira            30.000 TL/ay
+Fiyat/kira       22,2 yıl         Bölge normali   19,0 yıl → PAHALI
+Başlangıç parası 4.480.000 TL     Aylık taksit    109.009 TL
+                                                  (sabit, 120 ay, %2,60/ay)
 
 ── SONUÇ (bugünün parasıyla, 10 yıl) ───────────────────────
 Faiz normale dönüş    2. yıl       5. yıl       8. yıl       hiç          
@@ -65,11 +65,6 @@ Eşik (S&P $ reel)     %0,8         %0,2         %0,2         %0,5
 * S&P dolar bazında %5 reel varsayımıyla. Karar için eşik satırına bakın.
   Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,
   bu yüzden alıcı serveti senaryolar arasında az değişir.
-
-── NASIL OKUNUR ────────────────────────────────────────────
-Eşik < %5  → kiracı rahat kazanır
-Eşik %5–%7 → tarihsel ortalamaya yakın, belirsiz
-Eşik > %7  → almak mantıklı
 
 ── DUYARLILIK (ana senaryo, normal fiyat/kira) ─────────────
 17,0 yıl → KİRALA, eşik -%0,9
@@ -92,7 +87,7 @@ Maliyetler       alım %6, satış %4, sahiplik %1,0/yıl    [kaynak yok]
 Model v3.0. Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.
 ```
 
-`--json` prints machine-readable results instead of the report.
+`--lang en` prints the report in English. `--json` prints machine-readable results instead of the report.
 
 ---
 
@@ -120,7 +115,8 @@ Everything is computed in **today's TL** (real terms). Each uncertain quantity r
 - **Real exchange rate gap** added for the renter's USD assets.
 - **District-level normal price/rent ratio** required, with a strict comparable-selection procedure; sensitivity at ±2.
 - **Costs:** buying 6% (was 2%), ownership 1% excluding aidat (was 1.5%).
-- **Fixed-format Turkish report** printed by the script, so output is identical across AI models.
+- **Fixed-format report** (Turkish or English via `--lang`) printed by the script, so output is identical across AI models.
+- **Playground** redesigned as a financial dashboard (result KPIs and scenario table) with a TR / EN switch.
 
 ---
 

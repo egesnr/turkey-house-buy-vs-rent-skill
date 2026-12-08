@@ -45,8 +45,9 @@ to the script with `--source key="Source, date"`.
   4 in the target mahalle). For each record: rent, mahalle, net m² (or gross), building age,
   furnished (eşyalı/eşyasız), elevator, parking, floor text, URL. Text values from listing sites
   are accepted as-is. Same platform and date for all.
-- If the user tells you a rent they actually pay, add it as a record with `"weight": 5`: it is a
-  closed deal, listings are asking prices.
+- Do not tune the estimate to a single rent the user mentions; that does not generalise. The script
+  guards against bad listings itself (drops duplicates, down-weights outliers) and prints its
+  cross-validated error on listings it has not seen; report that error with the estimate.
 - Run: `python3 scripts/rent_estimate.py --comps comps.json --target '{"mahalle": "...", "net": 66,
   "age": "11-15", "furnished": false, "elevator": false, "parking": true, "floor": "Kot 1"}'`.
   Pass the printed estimate to `--rent`, its source line to `--source rent=...`, and show the user

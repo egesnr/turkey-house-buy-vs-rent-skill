@@ -26,10 +26,7 @@ Input  --comps FILE : JSON list (or JSON lines) of rental listings. Fields:
            furnished (bool or "Eşyalı"/"Eşyasız"), elevator (bool or
            "Var"/"Yok"), parking (bool or "Kapalı Otopark"/"Yok"),
            floor (number or text such as "Kot 1", "Bahçe Katı",
-           "Yüksek Giriş", "Çatı Katı", "3.Kat"), optional id/url/rooms,
-           optional weight (default 1). Give a real, known rent (e.g. the
-           user's own current rent) weight 5: it is a closed deal, while
-           listings are asking prices.
+           "Yüksek Giriş", "Çatı Katı", "3.Kat"), optional id/url/rooms.
        --target JSON : the home to price, same fields except rent.
 Output: estimate, 80% range, the adjustment breakdown, and every
         same-mahalle comp re-priced to the target's attributes.
@@ -131,7 +128,6 @@ def normalise(r):
         "elevator": yesno(r.get("elevator")),
         "parking": yesno(r.get("parking")),
         "floor": floor_type(r.get("floor")),
-        "weight": float(r.get("weight") or 1.0),
     }
 
 
@@ -157,10 +153,31 @@ def solve(A, b):
 
 # ---------- model ----------
 class Hedonic:
-    def __init__(self, comps, lam_mahalle=3.0, lam_attr=0.5):
-        self.comps = [c for c in comps if c["rent"] and c["net"] and c["net"] > 15]
-        if len(self.comps) < 8:
-            sys.exit("HATA: en az 8 kiralık ilan gerekli (gelen: %d)." % len(self.comps))
+    """Ridge log-linear model, fitted robustly.
+
+    Listing data is noisy: duplicates, stale ads, bait prices, wrong m².
+    Three guards, all generic (no user-specific anchors):
+      1. exact duplicates (same mahalle, rent, m², age, floor) are dropped;
+      2. Huber re-weighting: listings far from the fit lose weight, so a
+         handful of odd ads cannot move the estimate;
+      3. k-fold cross-validation reports how far the model is, on listings
+         it has not seen; this is the honest error bar for the estimate.
+    """
+
+    def __init__(self, comps, lam_mahalle=3.0, lam_attr=0.5, huber=1.345, cv=True):
+        seen, uniq = set(), []
+        for c in comps:
+            if not (c["rent"] and c["net"] and c["net"] > 15):
+                continue
+            key = (c["mahalle"], round(c["rent"]), round(c["net"]), c["age"], c["floor"])
+            if key in seen:
+                continue
+            seen.add(key)
+            uniq.append(c)
+        self.n_dupes = len([c for c in comps if c["rent"] and c["net"]]) - len(uniq)
+        self.comps = uniq
+        if len(self.comps) < 20:
+            sys.exit("HATA: en az 20 farklı kiralık ilan gerekli (gelen: %d)." % len(self.comps))
         self.mahs = sorted({c["mahalle"] for c in self.comps})
         self.lnm = sum(math.log(c["net"]) for c in self.comps) / len(self.comps)
         self.names = (["intercept", "ln_net"]
@@ -169,19 +186,46 @@ class Hedonic:
                       + ["furnished", "elevator", "parking"]
                       + ["floor:" + f for f in FLOORS if f != FLOOR_REF])
         self.idx = {n: i for i, n in enumerate(self.names)}
-        lam = [0.0, 0.05] + [lam_mahalle] * len(self.mahs) + \
-              [lam_attr] * (len(self.names) - 2 - len(self.mahs))
+        self.lam = [0.0, 0.05] + [lam_mahalle] * len(self.mahs) + \
+            [lam_attr] * (len(self.names) - 2 - len(self.mahs))
+        self.huber = huber
         X = [self.row(c) for c in self.comps]
         y = [math.log(c["rent"]) for c in self.comps]
-        w = [c["weight"] for c in self.comps]
+        self.beta, self.w, self.sd = self._fit(X, y)
+        self.n_down = sum(1 for wi in self.w if wi < 0.5)
+        self.cv_mape = self._cv(X, y) if cv else None
+
+    def _solve_w(self, X, y, w):
         p = len(self.names)
-        A = [[sum(wi * x[i] * x[j] for x, wi in zip(X, w)) + (lam[i] if i == j else 0.0)
+        A = [[sum(wi * x[i] * x[j] for x, wi in zip(X, w)) + (self.lam[i] if i == j else 0.0)
               for j in range(p)] for i in range(p)]
         b = [sum(wi * x[i] * yy for x, yy, wi in zip(X, y, w)) for i in range(p)]
-        self.beta = solve(A, b)
-        res = [yy - self.dot(x) for x, yy in zip(X, y)]
-        dof = max(len(y) - min(p, len(y) // 2), 1)
-        self.sd = math.sqrt(sum(r * r for r in res) / dof)
+        return solve(A, b)
+
+    def _fit(self, X, y):
+        w = [1.0] * len(y)
+        beta = self._solve_w(X, y, w)
+        for _ in range(8):
+            res = [yy - sum(a * b for a, b in zip(x, beta)) for x, yy in zip(X, y)]
+            med = sorted(abs(r) for r in res)[len(res) // 2]
+            scale = max(med / 0.6745, 1e-6)
+            k = self.huber * scale
+            w = [1.0 if abs(r) <= k else k / abs(r) for r in res]
+            beta = self._solve_w(X, y, w)
+        res = [yy - sum(a * b for a, b in zip(x, beta)) for x, yy in zip(X, y)]
+        med = sorted(abs(r) for r in res)[len(res) // 2]
+        return beta, w, med / 0.6745
+
+    def _cv(self, X, y, k=5):
+        errs = []
+        for f in range(k):
+            tr = [i for i in range(len(y)) if i % k != f]
+            te = [i for i in range(len(y)) if i % k == f]
+            beta, _, _ = self._fit([X[i] for i in tr], [y[i] for i in tr])
+            for i in te:
+                errs.append(abs(math.exp(y[i] - sum(a * b for a, b in zip(X[i], beta))) - 1))
+        errs.sort()
+        return errs[len(errs) // 2]
 
     def row(self, c):
         x = [0.0] * len(self.names)
@@ -266,6 +310,8 @@ def main():
         "estimate": round(est, -2), "range80": [round(lo, -2), round(hi, -2)],
         "same_mahalle_repriced_median": round(med_rep, -2) if med_rep else None,
         "n_comps": len(m.comps), "n_same_mahalle": len(same),
+        "dropped_duplicates": m.n_dupes, "downweighted_outliers": m.n_down,
+        "cv_median_abs_error": round(m.cv_mape, 3),
         "premiums": {n: round(math.exp(m.coef(n)) - 1, 3) for n in m.names
                      if not n.startswith("mah:") and n not in ("intercept",)},
         "breakdown": br,
@@ -274,9 +320,10 @@ def main():
                           "floor": c["floor"], "repriced": round(r, -2)} for r, c in rep],
     }
     src = ("Hedonik kira tahmini (scripts/rent_estimate.py): %d kiralık ilan; mahalle düzeyi "
-           "%d ilandan, yaş/eşya/asansör/otopark/kat etkileri ilçe genelinden. "
-           "Tahmin %s TL (80%% aralık %s–%s)." % (
-               len(m.comps), len(same), f"{out['estimate']:,.0f}".replace(",", "."),
+           "%d ilandan, yaş/eşya/asansör/otopark/kat etkileri ilçe genelinden; görmediği "
+           "ilanlarda medyan hata %%%d. Tahmin %s TL (80%% aralık %s–%s)." % (
+               len(m.comps), len(same), round(m.cv_mape * 100),
+               f"{out['estimate']:,.0f}".replace(",", "."),
                f"{out['range80'][0]:,.0f}".replace(",", "."),
                f"{out['range80'][1]:,.0f}".replace(",", ".")))
     out["source_text"] = src
@@ -285,6 +332,9 @@ def main():
         return
     f = lambda v: f"{v:,.0f}".replace(",", ".")
     print("KİRA TAHMİNİ: %s TL/ay   (80%% aralık %s – %s)" % (f(est), f(lo), f(hi)))
+    print("  Veri: %d ilan (%d kopya atıldı, %d aykırı ilanın ağırlığı düşürüldü). "
+          "Model görmediği ilanlarda medyan %%%d yanılıyor." % (
+              len(m.comps), m.n_dupes, m.n_down, round(m.cv_mape * 100)))
     for k, v in br:
         print("  %-10s %s" % (k, v))
     print("\nİLÇE GENELİNDEN ÖĞRENİLEN FARKLAR (6–10 yaş, eşyasız, asansörsüz, otoparksız ara kata göre):")

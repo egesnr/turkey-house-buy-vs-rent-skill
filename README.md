@@ -1,140 +1,138 @@
-# 🏠 Turkey House Buy vs. Rent Financial Engine (AI SKILL)
+# 🏠 Turkey House Buy vs. Rent — AI Skill (v3.0)
 
-A quantitative financial engine and AI agent skill that evaluates whether **buying a home** or **renting and investing the difference** (in stocks, funds, ETFs) yields greater net wealth over a default **10-year horizon**.
+An AI agent skill plus a deterministic Python engine that compares **buying a specific home in Türkiye**
+with **renting it and investing the difference** over ~10 years. It works with any agent that can read
+`SKILL.md`, search the web and run Python 3 (standard library only): Claude, ChatGPT/Codex, Gemini and others.
 
-When a user provides a **property listing link or price/rent details**, the engine computes the exact **Hurdle Rates (`r_hurdle`)** — the annual portfolio returns (both real and nominal) a tenant must achieve to **Tie**, **Beat (+15%)**, or **Crush (+35%)** homeownership wealth.
+The agent does the research (rent comparables, the district's normal price/rent ratio, mortgage rate,
+inflation, real exchange rate). The script does **all math and all formatting**, so the report looks the
+same whichever model runs it.
 
 ---
 
-## 🎮 Interactive Web Playground
+## 🎮 Interactive Playground
 
-> 🚀 **Live Demo:** [**👉 Open Live Playground in Your Browser**](https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html)
-> *(No installation needed — runs directly in your browser)*
+> 🚀 **Live demo:** [Open the playground](https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html), no installation needed.
 
 <p align="center">
   <a href="https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html">
-    <img src="docs/playground_preview.png" alt="Interactive Web Playground Preview" width="760" style="max-width: 100%; border-radius: 8px;">
+    <img src="docs/playground_preview.png" alt="Playground preview" width="760" style="max-width: 100%; border-radius: 8px;">
   </a>
 </p>
 
-The playground is a standalone HTML/JS reimplementation of the same financial engine (verified numerically to match the Python script), for exploring scenarios interactively without running any code. For a real listing, use the CLI below — that's the path the AI skill is required to take so every number is grounded in an actual execution instead of a model guess.
+The playground is a JavaScript port of the same engine, verified numerically against the Python script.
 
 ---
 
-## 🚀 Quick Example & Real Output
+## 🚀 Example
 
-### CLI Execution
 ```bash
-python scripts/buy_vs_rent.py --price 7850000 --rent 42000 --mortgage-real 0.138
+python3 scripts/buy_vs_rent.py \
+  --price 8000000 --rent 30000 \
+  --mortgage-monthly 0.026 --infl-now 0.30 --infl-long 0.20 \
+  --pr-normal 19 --fx-gap 0.07 --title "Örnek daire" \
+  --source mortgage="örnek girdi" --source inflation="örnek girdi" \
+  --source rent="örnek girdi" --source pr_normal="örnek girdi" --source fx="örnek girdi"
 ```
 
-### Actual STDOUT
+Real output (example inputs, not a market view):
+
 ```text
-RESULT|VERDICT|RENT
-RESULT|HORIZON_YEARS|10
-RESULT|PRICE|7850000
-RESULT|RENT_MONTHLY|42000
-RESULT|GROSS_AMORTIZATION_YEARS|15.6
-RESULT|INITIAL_OUTLAY|4082000
-RESULT|MONTHLY_PAYMENT|60471
-RESULT|REFI|diff_pct=-1.0|selected_year=4|selected_real_rate=5.96%
-RESULT|HURDLE|TIE_REAL=+4.90%|TIE_NOMINAL=+11.25%|SATURATED=False
-RESULT|HURDLE|PASS_15_REAL=+6.56%|PASS_15_NOMINAL=+13.01%|SATURATED=False
-RESULT|HURDLE|PASS_35_REAL=+8.49%|PASS_35_NOMINAL=+15.06%|SATURATED=False
-RESULT|BENCHMARK|SP500_NET_REAL=7.80%
-RESULT|ALPHA|TIE_VS_SP500=-2.90pp
-RESULT|ALPHA|PASS_15_VS_SP500=-1.24pp
-RESULT|ALPHA|PASS_35_VS_SP500=+0.69pp
----
-Gayrimenkul & Kredi Ozeti: 7850000 TL | Aylik Kira: 42000 TL | Brut Amortisman: 15.6 Yil | Baslangic Nakit Cikisi: 4082000 TL | Aylik Taksit: 60471 TL
-DECISION MATRIX (10-Year Horizon):
- - To TIE with Buying: Renter needs real return TUFE +4.9% (nominal ~+11.2%)
- - To BEAT Buying by +15%: Renter needs real return TUFE +6.6% (nominal ~+13.0%)
- - To CRUSH Buying by +35%: Renter needs real return TUFE +8.5% (nominal ~+15.1%)
- - Benchmark Ref (S&P 500 20-Yr Net): TUFE +7.80%
+════════════════════════════════════════════════════════════
+EV AL mı, KİRADA KAL mı? — Örnek daire
+════════════════════════════════════════════════════════════
+
+SONUÇ: 4 senaryonun 4'ünde KİRALA.
+Ana senaryoda (5. yıl) kiracının yakalaması için S&P'nin dolar bazında
+yılda %0,2 reel getirmesi gerekiyor (tarihsel referans ~%7).
+
+── EV VE KREDİ ─────────────────────────────────────────────
+Fiyat            8.000.000 TL     Kira          30.000 TL/ay
+Fiyat/kira       22,2 yıl         Bölge normali 19,0 yıl → PAHALI
+Başlangıç parası 4.480.000 TL     Aylık taksit  109.009 TL
+                                                (sabit, 120 ay, %2,60/ay)
+
+── SONUÇ (bugünün parasıyla, 10 yıl) ───────────────────────
+Faiz normale dönüş    2. yıl       5. yıl       8. yıl       hiç          
+Alıcı serveti         6,9M         6,9M         6,9M         6,9M         
+Kiracı serveti*       10,3M        10,8M        10,8M        10,6M        
+KARAR                 KİRALA +%50  KİRALA +%57  KİRALA +%57  KİRALA +%54  
+Refinansman           2. yıl       4. yıl       4. yıl       yok          
+Eşik (S&P $ reel)     %0,8         %0,2         %0,2         %0,5         
+  +%15 önde           %2,2         %1,7         %1,7         %1,9         
+  +%35 önde           %3,9         %3,4         %3,4         %3,6         
+
+* S&P dolar bazında %5 reel varsayımıyla. Karar için eşik satırına bakın.
+  Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,
+  bu yüzden alıcı serveti senaryolar arasında az değişir.
+
+── NASIL OKUNUR ────────────────────────────────────────────
+Eşik < %5  → kiracı rahat kazanır
+Eşik %5–%7 → tarihsel ortalamaya yakın, belirsiz
+Eşik > %7  → almak mantıklı
+
+── DUYARLILIK (ana senaryo, normal fiyat/kira) ─────────────
+17,0 yıl → KİRALA, eşik -%0,9
+19,0 yıl → KİRALA, eşik %0,2
+21,0 yıl → KİRALA, eşik %1,2
+
+── VARSAYIMLAR VE KAYNAKLAR ────────────────────────────────
+Kredi faizi      %2,60/ay (yıllık %36,1)                 [örnek girdi]
+Enflasyon        %30 → %20                               [örnek girdi]
+Reel kredi faizi %4,7 → %2,0                             [hesaplanan]
+Kur sapması      TL %7 güçlü (yılda %0,7)                [örnek girdi]
+Kira emsali      30.000 TL/ay                            [örnek girdi]
+Normal oran      19,0 yıl, 7 yılda                       [örnek girdi]
+Reel büyüme      kira/ev/maaş %1,0, yıpranma %0,5        [varsayım]
+Maliyetler       alım %6, satış %4, sahiplik %1,0/yıl    [kaynak yok]
+
+── UYARILAR ────────────────────────────────────────────────
+• Yok.
+════════════════════════════════════════════════════════════
+Model v3.0. Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.
 ```
 
-The block above the `---` is machine-readable (`RESULT|KEY|VALUE`), meant for an LLM agent to parse without guessing; the block below is a pre-formatted human summary in the same units. This is the real, current output of the command above — not a mockup.
+`--json` prints machine-readable results instead of the report.
 
-### Reading It as a Table
+---
 
-| Field | Value |
+## 📐 How the model works
+
+Everything is computed in **today's TL** (real terms). Each uncertain quantity reverts to a measured
+"normal" instead of being forecast.
+
+| Part | Treatment |
 |---|---|
-| Sale Price | 7,850,000 TL |
-| Monthly Rent | 42,000 TL |
-| Gross Amortization | 15.6 years |
-| Initial Cash Outlay | 4,082,000 TL |
-| Monthly Installment | 60,471 TL |
-| Optimal Refinance | Year 4, real rate 5.96% |
-| **Verdict (10-yr horizon)** | **RENT** (renting + investing leads by 1.0% of property value) |
+| **House price** | Price/rent ratio reverts to the district's normal over 7 years, then grows with rent. Building ageing (default 0.5%/yr) applies to both price and rent. |
+| **Rent, salary, long-run house price** | Same real growth (default +1%/yr), so no gap opens between them. |
+| **Mortgage** | Fixed TL instalment from the bank's **monthly nominal** rate, deflated by inflation month by month. A fixed-rate loan gets lighter when inflation is high. |
+| **Inflation & market real mortgage rate** | Start from the latest TÜİK CPI and today's real rate; revert to the long-run level (from bond-market breakeven) and a normal real rate (2%) in N years. The report shows N = 2 / 5 / 8 / never. |
+| **Refinancing** | One best year per scenario. Cost: legal early-repayment fee (2% if >36 months remain, else 1%) + 0.5% allocation fee. |
+| **Renter** | Invests the starting money (down payment + buying costs) and each year's cost difference. TL real return = (1 + S&P USD real) × (1 + real-exchange-rate correction). |
+| **Hurdle rate** | The S&P **USD real** return the renter needs to tie, beat by 15% or beat by 35%. Solved, not forecast. Flagged if outside −30%…+40%. |
+| **Tax** | Capital gains tax only if sold within 5 years (simplified single rate, indexed basis). |
 
-**Decision Matrix — Hurdle Rates**
-
-| Target Scenario | Required Real Return | Required Nominal Return | vs. S&P 500 Benchmark (TÜFE +7.80%) |
-|---|---|---|---|
-| 🟰 Tie with buying | TÜFE +4.90% | ~11.25% | −2.90pp (easier than benchmark) |
-| 📈 Beat buying by +15% | TÜFE +6.56% | ~13.01% | −1.24pp (easier than benchmark) |
-| 🚀 Crush buying by +35% | TÜFE +8.49% | ~15.06% | +0.69pp (harder than benchmark) |
-
-At these inputs, a renter only needs to match a normal diversified equity return to come out ahead of buying — beating it by 35% would require modestly outperforming the long-run S&P 500 benchmark.
-
----
-
-## 📐 Mathematical Model & Formulas
-
-### 1. Dynamic Real Mortgage Rate (Fisher Equation)
-$$\text{Real Rate} = \frac{1 + \text{Nominal Annual Rate}}{1 + \text{Expected Inflation}} - 1$$
+### Why v3 (changes from v2.4)
+- **Mortgage fix:** v2 built the instalment from a real rate, which silently turned a fixed TL loan into an inflation-indexed one. v3 uses the bank's nominal rate and a fixed TL instalment.
+- **Refinancing** now follows inflation and real-rate paths, so a fall in inflation alone can make refinancing worthwhile; fees follow Turkish rules.
+- **Capital gains tax unit bug** fixed (real sale value was compared with a nominal basis).
+- **Normalization speed** shown as four columns instead of one hidden assumption.
+- **Real exchange rate gap** added for the renter's USD assets.
+- **District-level normal price/rent ratio** required, with a strict comparable-selection procedure; sensitivity at ±2.
+- **Costs:** buying 6% (was 2%), ownership 1% excluding aidat (was 1.5%).
+- **Fixed-format Turkish report** printed by the script, so output is identical across AI models.
 
 ---
 
-### 2. Price-to-Rent (P/R) Mean Reversion
-Real estate appreciation adjusts dynamically toward historical equilibrium ($P/R_{\text{normal}} = 18.0$ years):
-$$a_{\text{catchup}} = g_{\text{rent}} - \frac{1}{T_{\text{close}}} \ln\left(1 + \frac{P/R_{\text{current}}}{P/R_{\text{normal}}} - 1\right)$$
-* $g_{\text{rent}}$: Real annual rent growth ($1\%/\text{year}$).
-* $T_{\text{close}}$: Mean reversion convergence period (default: 7 years).
+## 📦 Install as a skill
 
----
-
-### 3. Dynamic, Cost-Aware Refinancing
-The engine does **not** force refinancing in a fixed year. It models the market real mortgage rate converging linearly from today's rate toward `--refi-target-real` over `--refi-normalize-years`, then evaluates every candidate year and picks the one that minimizes total remaining real debt service — including the refinancing cost — refinancing only when it's actually cheaper than keeping the original loan:
-$$B_{\text{refi}} = B_{\text{year}} \cdot (1 + c_{\text{refi}})$$
-* $B_{\text{year}}$: Remaining loan balance at the candidate refinance year.
-* $c_{\text{refi}}$: Refinancing cost as a fraction of remaining principal (default 2%).
-
-Refinancing only changes the loan's payment schedule — it is not treated as a signal to also shock the property's value; P/R normalization (formula 2) remains the sole valuation mechanism.
-
----
-
-### 4. Buyer Final Net Wealth ($W_{\text{buy}}$)
-$$W_{\text{buy}} = H_T \cdot (1 - c_{\text{sell}}) - B_T - T_{\text{tax}}$$
-* $H_T$: Terminal property value at year $T$.
-* $c_{\text{sell}}$: Sell-side transaction fees (default: 4% tapu harcı & brokerage).
-* $B_T$: Remaining mortgage debt balance at year $T$.
-* $T_{\text{tax}}$: Turkish Capital Gains Tax (*GVK Mük. m.80*): **0% after 5 years**; if $<5$ years, $20\%$ on inflation-indexed real gains.
-
----
-
-### 5. Tenant Investment Portfolio ($W_{\text{rent}}$)
-* **Initial Capital:** $W_0 = \text{DownPayment} + c_{\text{buy}}$ (Default down payment: 50%, $c_{\text{buy}} = 2\%$).
-* **Annual Compounding with Cash Flow Differences:**
-$$W_t = W_{t-1} \cdot (1 + r_{\text{stock}}) + \underbrace{\left[12 \cdot P_t + M_t - 12 \cdot R_t\right]}_{\text{Net cash savings invested each year}}$$
-  * $P_t$: Monthly mortgage installment.
-  * $M_t$: Annual ownership/maintenance cost ($1.5\% \cdot H_t$).
-  * $R_t$: Monthly rent.
-
----
-
-### 6. Multi-Target Hurdle Rate Solver
-Solves for the required stock return $r_{\text{target}}$ via bisection search:
-$$W_{\text{rent}}(r_{\text{target}}) = W_{\text{buy}} \times \text{Target Multiplier}$$
-
-Where target multipliers are:
-* **TIE (1.00x):** Break-even portfolio return.
-* **BEAT (+15% / 1.15x):** Renter achieves 15% higher terminal wealth.
-* **CRUSH (+35% / 1.35x):** Renter achieves 35% higher terminal wealth.
-* **Saturation Check:** If $r_{\text{target}} \le -30\%$ or $\ge +40\%$, flags `SATURATED` — no realistic finite hurdle rate exists at these inputs; one side structurally dominates regardless of stock performance.
+- **Claude:** upload the folder (or the `.skill` package) as a skill.
+- **ChatGPT / Codex:** `agents/openai.yaml` provides the interface metadata.
+- **Other agents (e.g. Gemini):** point the agent at `SKILL.md`; it needs web search and Python 3.
 
 ---
 
 ## 📄 License
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License, see [LICENSE](LICENSE).
+
+*Scenario analysis only; not a forecast or personalized financial, legal or tax advice.*

@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="tr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -25,53 +25,54 @@ input[type=range]{width:100%;margin-top:8px}
 .repo-link a:hover{color:#175cd3}
 .repo-link svg{width:18px;height:18px;fill:currentColor}
 @media(max-width:760px){.header-row{flex-direction:column}.grid{grid-template-columns:1fr}.hurdles,.wealth{grid-template-columns:1fr}}
+
+
+select{width:100%;margin-top:8px;padding:6px;border-radius:8px;border:1px solid #d0d5dd;font-size:14px}
+table.sc{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;font-variant-numeric:tabular-nums}
+table.sc th,table.sc td{padding:7px 6px;border-bottom:1px solid #eef0f3;text-align:right}
+table.sc th:first-child,table.sc td:first-child{text-align:left;color:#475467}
+table.sc tr.main td{font-weight:700}
+.tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:12px;font-weight:700}
+.tag.rent{background:#ecfdf3;color:#067647}.tag.buy{background:#fff6ed;color:#b54708}
+
 </style>
 </head>
 <body><div class="card">
 <div class="header-row">
   <div>
     <h2>🏠 Ev Almak mı, Kirada Kalıp Yatırım mı?</h2>
-    <p class="sub">Fiyat, kira, peşinat ve yatırım beklentini değiştir; karar eşikleri anında güncellensin.</p>
+    <p class="sub">Model v3.0 · Sabit TL kredi, normale dönüş ve eşik getiri. Tüm tutarlar bugünün TL'siyle.</p>
   </div>
   <a href="https://github.com/egesnr/turkey-house-buy-vs-rent-skill" target="_blank" rel="noopener noreferrer" class="github-btn" title="View Skill & Code on GitHub">
     <svg height="18" width="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
     <span>GitHub Repo</span>
   </a>
 </div>
-
 <div class="grid">
 <div>
-<div class="control"><label>Konut fiyatı <span id="priceV" class="val"></span></label><input id="price" type="range" min="3000000" max="25000000" step="250000" value="8000000"></div>
-<div class="control"><label>Aylık kira <span id="rentV" class="val"></span></label><input id="rent" type="range" min="15000" max="150000" step="1000" value="48000"></div>
+<div class="control"><label>Konut fiyatı <span id="priceV" class="val"></span></label><input id="price" type="range" min="2000000" max="40000000" step="250000" value="8000000"></div>
+<div class="control"><label>Emsal aylık kira <span id="rentV" class="val"></span></label><input id="rent" type="range" min="10000" max="200000" step="1000" value="30000"></div>
+<div class="control"><label>Bölgenin normal fiyat/kira oranı <span id="prnV" class="val"></span></label><input id="prn" type="range" min="8" max="30" step=".5" value="19"></div>
 <div class="control"><label>Peşinat <span id="downV" class="val"></span></label><input id="down" type="range" min="15" max="80" step="5" value="50"></div>
-<div class="control"><label>Aylık kredi faizi <span id="mortgageV" class="val"></span></label><input id="mortgage" type="range" min="1.5" max="5.0" step=".05" value="3.00"></div>
-<div class="control"><label>Vade / ufuk <span id="holdV" class="val"></span></label><input id="hold" type="range" min="3" max="20" step="1" value="10"></div>
-<div class="control"><label>Beklenen yatırım getirisi <span id="stockV" class="val"></span></label><input id="stock" type="range" min="0" max="20" step=".5" value="7.5"></div>
-<div class="benchmark"><b>Brüt amortisman:</b> <span id="pr"></span><br><b>Model benchmark:</b> TÜFE + %7,8 net reel/yıl</div>
+<div class="control"><label>Aylık kredi faizi (banka) <span id="mortgageV" class="val"></span></label><input id="mortgage" type="range" min="1.0" max="5.0" step=".05" value="2.60"></div>
+<div class="control"><label>Vade = elde tutma <span id="holdV" class="val"></span></label><input id="hold" type="range" min="3" max="20" step="1" value="10"></div>
+<div class="control"><label>Bugünkü yıllık enflasyon (TÜİK) <span id="inowV" class="val"></span></label><input id="inow" type="range" min="5" max="80" step="1" value="30"></div>
+<div class="control"><label>Uzun vadeli enflasyon (tahvil) <span id="ilongV" class="val"></span></label><input id="ilong" type="range" min="3" max="60" step="1" value="20"></div>
+<div class="control"><label>TL reel kur sapması <span id="fxV" class="val"></span></label><input id="fx" type="range" min="-30" max="30" step="1" value="7"></div>
+<div class="control"><label>S&P dolar reel getiri (servet satırları için) <span id="stockV" class="val"></span></label><input id="stock" type="range" min="0" max="12" step=".5" value="5"></div>
 </div>
-
 <div>
-<div class="hurdles">
-<div class="h"><small>🟰 Ev almakla eşitlenmek</small><b id="tie">—</b></div>
-<div class="h"><small>📈 Ev almaktan %15 daha yüksek servet</small><b id="plus15">—</b></div>
-<div class="h"><small>🚀 Ev almaktan %35 daha yüksek servet</small><b id="plus35">—</b></div>
-</div>
-
-<div class="scenario">
 <div id="verdict" class="verdict">Hesaplanıyor…</div>
-<div class="wealth">
-<div class="metric"><small>Ev alma net serveti</small><b id="buyW">—</b></div>
-<div class="metric"><small>Kiracı yatırım portföyü</small><b id="rentW">—</b></div>
-<div class="metric"><small>10. yıl servet farkı</small><b id="diff">—</b></div>
-<div class="metric"><small>İlk yıl aylık kredi</small><b id="payment">—</b></div>
+<div class="hurdles" style="margin-top:12px">
+<div class="h"><small>🟰 Ana senaryoda (5. yıl) eşitlenmek için S&P $ reel</small><b id="tie">—</b></div>
+<div class="h"><small>📈 Alıcıdan %15 önde olmak için</small><b id="plus15">—</b></div>
+<div class="h"><small>🚀 Alıcıdan %35 önde olmak için</small><b id="plus35">—</b></div>
 </div>
-<div id="gap" class="benchmark"></div>
+<table class="sc"><thead><tr><th>Faiz normale dönüş</th><th>2. yıl</th><th>5. yıl</th><th>8. yıl</th><th>hiç</th></tr></thead><tbody id="tbody"></tbody></table>
+<div id="info" class="benchmark" style="margin-top:12px"></div>
 </div>
 </div>
-</div>
-
-<div class="note" id="modelInfo"><strong>Model bilgileri:</strong> Güncelleniyor…</div>
-
+<div class="note"><strong>Nasıl okunur:</strong> Eşik, kiracının alıcıyı yakalaması için S&P'nin dolar bazında yılda ne kadar reel getirmesi gerektiğidir. Tarihsel referans ~%7: eşik %5'in altındaysa kiracı rahat kazanır, %5–7 arası belirsiz, %7'nin üstündeyse almak mantıklıdır. Senaryo analizi; tahmin veya yatırım tavsiyesi değildir.</div>
 <div class="repo-link">
 <a href="https://github.com/egesnr/turkey-house-buy-vs-rent-skill" target="_blank" rel="noopener noreferrer" title="GitHub deposunu görüntüle">
 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
@@ -80,62 +81,65 @@ input[type=range]{width:100%;margin-top:8px}
 </div>
 </div>
 <script>
-const F={term:10,own:.015,buyTx:.02,sellTx:.04,cumInf:1.8,normalPr:18,close:7,rentGrowth:.01,refiTarget:.04,refiNormalizeYears:5,refiCost:.02,benchmark:.078,expectedInflation:.2369};
-function pay(l,r,y){const m=r/12,n=y*12;return r===0?l/n:(l*m)/(1-Math.pow(1+m,-n))}
-function balance(l,r,term,e){if(e>=term)return 0;const m=r/12,n=term*12,t=e*12;if(r===0)return l*(1-t/n);return l*(Math.pow(1+m,n)-Math.pow(1+m,t))/(Math.pow(1+m,n)-1)}
-function chooseRefi(initialLoan,startRate,term){
- let original=pay(initialLoan,startRate,term),best={cost:original*term*12,year:null,rate:null};
- if(F.refiTarget>=startRate)return best;
- for(let year=1;year<term;year++){
-   let frac=Math.min(1,year/Math.max(1,F.refiNormalizeYears));
-   let market=startRate+(F.refiTarget-startRate)*frac;
-   let b=balance(initialLoan,startRate,term,year),remain=term-year,newLoan=b*(1+F.refiCost);
-   let np=pay(newLoan,market,remain),cost=original*year*12+np*remain*12;
-   if(cost<best.cost)best={cost,year,rate:market};
- }
- return best;
-}
-function catchup(pr){return F.rentGrowth-Math.log(1+(pr/F.normalPr-1))/Math.max(1,F.close)}
-function sim(price,rent,down,hold,stock,mortgageReal){
- let initialLoan=1-down,plan=chooseRefi(initialLoan,mortgageReal,F.term);
- let rate=mortgageReal,loan=initialLoan,term=F.term,e=0,pmt=pay(loan,rate,term),first=pmt*price,H=1,port=down+F.buyTx;
- const r0=rent/price,a=catchup(price/(rent*12));
- for(let y=1;y<=hold;y++){
-  e++; H*=1+(y<=F.close?a:F.rentGrowth);
-  if(plan.year===y){loan=balance(loan,rate,term,e-1)*(1+F.refiCost);term=F.term-y;rate=plan.rate;e=1;pmt=pay(loan,rate,term)}
-  const ry=r0*Math.pow(1+F.rentGrowth,y-1),own=F.own*H,annual=e<=term?pmt:0;
-  port=port*(1+stock)+(12*annual+own-12*ry);
- }
- const b=balance(loan,rate,term,e),sale=H*(1-F.sellTx);let tax=0;if(hold<5)tax=Math.max(0,sale-F.cumInf)*.20;
- return {buy:(sale-b-tax)*price,rent:port*price,first,plan};
-}
-function hurdle(price,rent,down,hold,mult,mortgageReal){
- const target=sim(price,rent,down,hold,0,mortgageReal).buy*mult;let lo=-.5,hi=3;
- for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(sim(price,rent,down,hold,mid,mortgageReal).rent<target)lo=mid;else hi=mid}
- const x=(lo+hi)/2;return {x,sat:x<=-.30||x>=.40};
-}
+// Port of scripts/buy_vs_rent.py v3.0 (no income mode). Keep in sync with the Python engine.
+const D={term:10,realNormal:.02,prClose:7,realGrowth:.01,dep:.005,own:.01,buyTx:.06,sellTx:.04,alloc:.005,cgt:.20,benchmark:.07};
+function annuity(l,r,n){if(n<=0)return 0;if(r===0)return l/n;return l*r/(1-Math.pow(1+r,-n))}
+function paths(a,n){const an=Math.pow(1+a.mm,12)-1,r0=(1+an)/(1+a.inflNow)-1,infl=[],real=[];
+ for(let y=1;y<=a.hold;y++){let f=n===null?0:(n<=1?1:Math.min(1,(y-1)/(n-1)));infl.push(a.inflNow+(a.inflLong-a.inflNow)*f);real.push(r0+(D.realNormal-r0)*f)}
+ return{infl,real,r0}}
+function simulate(a,infl,real,refiYear,sUsd){
+ let monthsLeft=a.term*12,bal=a.price*(1-a.down),rate=a.mm,pmt=annuity(bal,rate,monthsLeft),P=1,house=a.price;
+ const prNow=a.price/(a.rent*12),g1=D.realGrowth-Math.log(prNow/a.prNormal)/D.prClose;
+ const fx=Math.pow(1+a.fxGap,1/a.hold)-1,s=(1+sUsd)*(1+fx)-1;
+ let renterP=a.price*(a.down+D.buyTx),refi=null;
+ for(let y=1;y<=a.hold;y++){
+  if(refiYear===y&&monthsLeft>0){const nom=(1+real[y-1])*(1+infl[y-1])-1,nr=Math.pow(1+nom,1/12)-1;
+   if(nr<rate){const fee=(monthsLeft>36?.02:.01)+D.alloc;bal*=1+fee;rate=nr;pmt=annuity(bal,rate,monthsLeft);refi={y,nom}}}
+  const mp=Math.pow(1+infl[y-1],1/12);let mort=0;
+  for(let m=0;m<12;m++){P*=mp;if(monthsLeft>0){bal=bal*(1+rate)-pmt;monthsLeft--;mort+=pmt/P}}
+  const own=D.own*house,g=(y<=D.prClose?g1:D.realGrowth)-D.dep;house*=1+g;
+  const rentY=a.rent*12*Math.pow(1+D.realGrowth-D.dep,y-1),cost=mort+own;
+  renterP=renterP*(1+s)+(cost-rentY)}
+ const balReal=Math.max(bal,0)/P,sale=house*(1-D.sellTx);let tax=0;
+ if(a.hold<5)tax=D.cgt*Math.max(0,sale-a.price*(1+D.buyTx));
+ return{buyer:sale-balReal-tax,renter:renterP,refi}}
+function bestRefi(a,infl,real){let by=null;const b=simulate(a,infl,real,null,a.stock);let bv=b.buyer-b.renter;
+ for(let y=2;y<=Math.min(a.term,a.hold);y++){const r=simulate(a,infl,real,y,a.stock);if(!r.refi)continue;const v=r.buyer-r.renter;if(v>bv+1e-6){bv=v;by=y}}return by}
+function hurdle(a,infl,real,ry,mult){const f=s=>{const r=simulate(a,infl,real,ry,s);return r.renter-mult*r.buyer};
+ let lo=-.5,hi=3;if(f(lo)>=0)return{x:lo,sat:true};if(f(hi)<=0)return{x:hi,sat:true};
+ for(let i=0;i<60;i++){const m=(lo+hi)/2;if(f(m)<0)lo=m;else hi=m}const x=(lo+hi)/2;return{x,sat:x<=-.30||x>=.40}}
+function runScenario(a,n){const{infl,real,r0}=paths(a,n),ry=bestRefi(a,infl,real),res=simulate(a,infl,real,ry,a.stock);
+ return{n,ry,res,r0,h:[1,1.15,1.35].map(m=>hurdle(a,infl,real,ry,m)),verdict:res.buyer>=res.renter?"AL":"KİRALA"}}
+
+
+const $=id=>document.getElementById(id);
 const tl=n=>Math.round(n).toLocaleString("tr-TR")+" TL";
-const pct=x=>"TÜFE "+(x>=0?"+":"")+(x*100).toFixed(1)+"%";
-function setH(id,h){document.getElementById(id).textContent=h.sat?"Gerçekçi aralık dışında":pct(h.x)}
+const mn=n=>(n/1e6).toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1})+"M";
+const pc=(x,d=1)=>(x<0?"-%":"%")+Math.abs(x*100).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const hc=h=>h.sat?"aralık dışı":pc(h.x);
 function render(){
- const price=+priceEl.value,rent=+rentEl.value,down=+downEl.value/100,hold=+holdEl.value,stock=+stockEl.value/100;
- const monthlyMortgage=+mortgageEl.value/100;
- const annualNominal=Math.pow(1+monthlyMortgage,12)-1;
- const mortgageReal=(1+annualNominal)/(1+F.expectedInflation)-1;
- priceV.textContent=tl(price);rentV.textContent=tl(rent);downV.textContent="%"+downEl.value;holdV.textContent=hold+" yıl";stockV.textContent="TÜFE + %"+(+stockEl.value).toFixed(1);
- mortgageV.textContent="%"+(+mortgageEl.value).toFixed(2)+"/ay";
- pr.textContent=(price/(rent*12)).toFixed(1)+" yıl";
- const t=hurdle(price,rent,down,hold,1,mortgageReal),p15=hurdle(price,rent,down,hold,1.15,mortgageReal),p35=hurdle(price,rent,down,hold,1.35,mortgageReal);
- setH("tie",t);setH("plus15",p15);setH("plus35",p35);
- const s=sim(price,rent,down,hold,stock,mortgageReal),d=s.rent-s.buy;
- buyW.textContent=tl(s.buy);rentW.textContent=tl(s.rent);diff.textContent=(d>=0?"+":"-")+tl(Math.abs(d));payment.textContent=tl(s.first);
- if(d>=0){verdict.className="verdict good";verdict.textContent="📈 Kirada kal + yatırım "+tl(d)+" önde";}
- else{verdict.className="verdict warn";verdict.textContent="🏠 Ev almak "+tl(-d)+" önde";}
- if(!t.sat){const a0=(t.x-F.benchmark)*100,a15=(p15.x-F.benchmark)*100,a35=(p35.x-F.benchmark)*100;gap.innerHTML="<b>S&P benchmark: TÜFE + %7,8.</b> Gerekli ekstra reel performans → Eşitlenme: <b>"+(a0>=0?"+":"")+a0.toFixed(1)+" puan</b> · %15 geçmek: <b>"+(a15>=0?"+":"")+a15.toFixed(1)+" puan</b> · %35 geçmek: <b>"+(a35>=0?"+":"")+a35.toFixed(1)+" puan</b>.";}
- else gap.textContent="Eşitlenme eşiği modelin gerçekçi getiri aralığının dışında.";
- const planText=s.plan.year ? (s.plan.year+". yılda yaklaşık reel %"+(s.plan.rate*100).toFixed(1)+" refinansman") : "refinansman ekonomik değil";
- modelInfo.innerHTML="<strong>Model:</strong> Aylık kredi %"+(+mortgageEl.value).toFixed(2)+" → reel yıllık %"+(mortgageReal*100).toFixed(1)+" · "+planText+" · P/R normalizasyonu · Alım/satım %2/%4";
+ const a={price:+$("price").value,rent:+$("rent").value,down:+$("down").value/100,mm:+$("mortgage").value/100,
+  term:+$("hold").value,hold:+$("hold").value,inflNow:+$("inow").value/100,inflLong:+$("ilong").value/100,
+  prNormal:+$("prn").value,fxGap:+$("fx").value/100,stock:+$("stock").value/100};
+ $("priceV").textContent=tl(a.price);$("rentV").textContent=tl(a.rent)+"/ay";$("prnV").textContent=a.prNormal.toLocaleString("tr-TR")+" yıl";
+ $("downV").textContent="%"+$("down").value;$("mortgageV").textContent=pc(a.mm,2)+"/ay";$("holdV").textContent=a.hold+" yıl";
+ $("inowV").textContent=pc(a.inflNow,0);$("ilongV").textContent=pc(a.inflLong,0);
+ $("fxV").textContent=a.fxGap>0?"TL "+pc(a.fxGap,0)+" güçlü":(a.fxGap<0?"TL "+pc(-a.fxGap,0)+" zayıf":"sapma yok");
+ $("stockV").textContent=pc(a.stock,1);
+ const rs=[2,5,8,null].map(n=>runScenario(a,n)),main=rs[1];
+ const nr=rs.filter(r=>r.verdict==="KİRALA").length,nb=4-nr;
+ let head=nr===4?"4 senaryonun 4'ünde KİRALA":nb===4?"4 senaryonun 4'ünde AL":"4 senaryonun "+Math.max(nr,nb)+"'ünde "+(nr>=nb?"KİRALA":"AL")+"; karar normalleşme hızına bağlı";
+ $("verdict").className="verdict "+(nr>=nb?"good":"warn");$("verdict").textContent=(nr>=nb?"📈 ":"🏠 ")+head;
+ $("tie").textContent=hc(main.h[0]);$("plus15").textContent=hc(main.h[1]);$("plus35").textContent=hc(main.h[2]);
+ const row=(l,f,cls="")=>"<tr class='"+cls+"'><td>"+l+"</td>"+rs.map(r=>"<td>"+f(r)+"</td>").join("")+"</tr>";
+ $("tbody").innerHTML=row("Alıcı serveti",r=>mn(r.res.buyer))+row("Kiracı serveti*",r=>mn(r.res.renter))+
+  row("Karar",r=>{const d=r.res.buyer-r.res.renter,lo=Math.min(r.res.buyer,r.res.renter),m=lo>0?Math.abs(d)/lo:0;return m<.01?"<span class='tag'>BERABERE</span>":"<span class='tag "+(d>=0?"buy":"rent")+"'>"+r.verdict+" +"+pc(m,0)+"</span>"})+
+  row("Refinansman",r=>r.ry?r.ry+". yıl":"yok")+row("Eşik (S&P $ reel)",r=>hc(r.h[0]),"main");
+ const pmt=annuity(a.price*(1-a.down),a.mm,a.term*12),pr=a.price/(a.rent*12);
+ $("info").innerHTML="<b>Aylık taksit:</b> "+tl(pmt)+" (sabit) · <b>Başlangıç parası:</b> "+tl(a.price*(a.down+D.buyTx))+
+  "<br><b>Fiyat/kira:</b> "+pr.toLocaleString("tr-TR",{maximumFractionDigits:1})+" yıl (normal "+a.prNormal.toLocaleString("tr-TR")+" → "+(pr>a.prNormal*1.03?"pahalı":pr<a.prNormal*.97?"ucuz":"normal")+")"+
+  " · <b>Bugünkü reel kredi faizi:</b> "+pc(main.r0)+" → normal "+pc(D.realNormal)+
+  "<br><small>* S&P dolar bazında "+pc(a.stock,1)+" reel varsayımıyla. Alım %6, satış %4, sahiplik %1/yıl, yıpranma %0,5/yıl, reel büyüme %1.</small>";
 }
-const priceEl=document.getElementById("price"),rentEl=document.getElementById("rent"),downEl=document.getElementById("down"),mortgageEl=document.getElementById("mortgage"),holdEl=document.getElementById("hold"),stockEl=document.getElementById("stock");
-["price","rent","down","mortgage","hold","stock"].forEach(id=>document.getElementById(id).addEventListener("input",render));render();
+["price","rent","prn","down","mortgage","hold","inow","ilong","fx","stock"].forEach(id=>$(id).addEventListener("input",render));render();
 </script></body></html>

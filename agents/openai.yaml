@@ -1,0 +1,13 @@
+interface:
+  display_name: Türkiye Buy vs. Rent
+  short_description: Compare buying with renting and investing
+  default_prompt: Use $turkey-buy-vs-rent to evaluate this Turkish home purchase scenario.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

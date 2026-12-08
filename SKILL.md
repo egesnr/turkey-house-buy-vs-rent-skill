@@ -49,7 +49,15 @@ in some Istanbul districts and 20–26 in others), so one national number is wro
    appraisal-based ratios differ by several years.
 3. If district history is too short: normal = city long-run average × (district current ratio ÷ city
    current ratio), which keeps the district's structural premium or discount.
-4. The report prints sensitivity at normal ±2; mention if the verdict flips.
+4. **Adjust for the home's segment.** Luxury, new, site/residence or large homes structurally trade at a
+   higher price/rent than the district average (and old or small ones lower). Comparing such a home with
+   the district average would wrongly call it "expensive". Compute the segment's current ratio from
+   comparables that match the target (same district, age band, size, site status, quality) for both sale
+   and rent, from the same source, and use:
+   `--pr-normal` = district normal × (segment current ratio ÷ district current ratio).
+   The target is then judged against homes like it; only its own deviation from that segment is treated
+   as mispricing. State the segment ratio, sample sizes and the multiplier in `--source pr_normal=...`.
+5. The report prints sensitivity at normal ±2; mention if the verdict flips.
 
 ### 2.3 Building age (`--depreciation`)
 - Default 0.005 (0.5%/year real ageing, applied to the house and its rent).
@@ -112,21 +120,28 @@ python3 scripts/buy_vs_rent.py \
   --source inflation="TÜİK Kasım 2026; 10Y DİBS ve TÜFE'ye endeksli DİBS, 19.11.2026" \
   --source rent="12 ilan, aynı mahalle, medyan, 07.12.2026" \
   --source pr_normal="Endeksa ilçe 10 yıllık ortalama" \
-  --source fx="TCMB REK Kasım 2026 / 15 yıllık ortalama"
+  --source fx="TCMB REK Kasım 2026 / 15 yıllık ortalama" \
+  --html report.html
 ```
 
-`--lang en` prints the report in English (default `tr`); use the language the user writes in.
+Always pass `--html report.html`: it writes the same result as a visual dashboard (summary, scenario
+table, inputs with sources, sensitivity, warnings) with a built-in TR / EN switch. Free text you pass
+(`--title`, `--source`, `--warning`) is shown as written, so write it in the user's language. `--lang en` prints the report in English (default `tr`); use the language the user writes in.
 `--warning "..."` adds a line to the report's warnings. `--json` prints machine-readable results instead
 of the report. If the script prints `HATA:`, fix the arguments and rerun. Never edit the script.
 
 ## 4. Present (strict)
 
-1. Show the script's report **exactly as printed, inside a code block**. Do not reformat, translate,
-   reorder, round or summarise it into a different table.
-2. Below it, write **at most three sentences** in the report's language: the main driver of the result and the single
-   assumption most worth double-checking. No new numbers that are not in the report.
-3. If the user lacks a target property or wants to explore, offer `ui/playground.html`.
-4. Never present the verdict as certain; the report already states it is scenario analysis.
+1. **Visual report first.** Give the user `report.html` in the best way the platform allows: publish or
+   render it as a page/artifact if you can (e.g. a Claude artifact or ChatGPT canvas), otherwise attach the
+   file. Do not rebuild or restyle it.
+2. **Text report as well**, exactly as printed, inside a code block (it is the fallback when the HTML cannot
+   be shown and keeps the numbers visible in the chat). Do not reformat, translate, reorder, round or
+   summarise it into a different table.
+3. Below it, write **at most three sentences** in the report's language: the main driver of the result and
+   the single assumption most worth double-checking. No numbers that are not in the report.
+4. If the user has no target property or wants to explore, offer `ui/playground.html`.
+5. Never present the verdict as certain; the report already states it is scenario analysis.
 
 ## 5. Model limits
 

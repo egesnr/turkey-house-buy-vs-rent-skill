@@ -35,7 +35,11 @@ python3 scripts/buy_vs_rent.py \
   --source rent="örnek girdi" --source pr_normal="örnek girdi" --source fx="örnek girdi"
 ```
 
-Real output (example inputs, not a market view):
+Visual report written by `--html` (example inputs):
+
+<p align="center"><img src="docs/report_preview.png" alt="HTML report preview" width="760" style="max-width: 100%; border-radius: 8px;"></p>
+
+Text output (example inputs, not a market view):
 
 ```text
 ════════════════════════════════════════════════════════════
@@ -66,10 +70,12 @@ Eşik (S&P $ reel)     %0,8         %0,2         %0,2         %0,5
   Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,
   bu yüzden alıcı serveti senaryolar arasında az değişir.
 
-── DUYARLILIK (ana senaryo, normal fiyat/kira) ─────────────
-17,0 yıl → KİRALA, eşik -%0,9
-19,0 yıl → KİRALA, eşik %0,2
-21,0 yıl → KİRALA, eşik %1,2
+── BÖLGE NORMALİ YANLIŞSA SONUÇ DEĞİŞİR Mİ? ────────────────
+Ana senaryo (5. yıl), normal fiyat/kira oranı ±2 yıl ile yeniden hesaplandı.
+  Normal oran 17,0 yıl olsaydı → KİRALA · gereken S&P getirisi -%0,9
+  Normal oran 19,0 yıl (kullanılan) → KİRALA · gereken S&P getirisi %0,2
+  Normal oran 21,0 yıl olsaydı → KİRALA · gereken S&P getirisi %1,2
+✓ Üç durumda da karar aynı: sonuç bu varsayıma duyarlı değil.
 
 ── VARSAYIMLAR VE KAYNAKLAR ────────────────────────────────
 Kredi faizi      %2,60/ay (yıllık %36,1)                 [örnek girdi]
@@ -87,7 +93,7 @@ Maliyetler       alım %6, satış %4, sahiplik %1,0/yıl    [kaynak yok]
 Model v3.0. Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.
 ```
 
-`--lang en` prints the report in English. `--json` prints machine-readable results instead of the report.
+`--html report.html` also writes the result as a visual dashboard (same design as the playground, with inputs, sources and a TR / EN switch). `--lang en` prints the report in English. `--json` prints machine-readable results instead of the report.
 
 ---
 
@@ -115,6 +121,7 @@ Everything is computed in **today's TL** (real terms). Each uncertain quantity r
 - **Real exchange rate gap** added for the renter's USD assets.
 - **District-level normal price/rent ratio** required, with a strict comparable-selection procedure; sensitivity at ±2.
 - **Costs:** buying 6% (was 2%), ownership 1% excluding aidat (was 1.5%).
+- **Visual HTML report** (`--html`) for real listings, in the playground's dashboard design.
 - **Fixed-format report** (Turkish or English via `--lang`) printed by the script, so output is identical across AI models.
 - **Playground** redesigned as a financial dashboard (result KPIs and scenario table) with a TR / EN switch.
 

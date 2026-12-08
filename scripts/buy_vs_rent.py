@@ -263,7 +263,11 @@ TXT = {
                   "  bu yüzden alıcı serveti senaryolar arasında az değişir."],
         "sec_read": "NASIL OKUNUR", "h": "Eşik", "read_lo": "kiracı rahat kazanır",
         "read_md": "tarihsel ortalamaya yakın, belirsiz", "read_hi": "almak mantıklı",
-        "sec_sens": "DUYARLILIK (ana senaryo, normal fiyat/kira)", "sens": lambda p, v, h: f"{p} yıl → {v}, eşik {h}",
+        "sec_sens": "BÖLGE NORMALİ YANLIŞSA SONUÇ DEĞİŞİR Mİ?",
+        "sens_sub": "Ana senaryo (5. yıl), normal fiyat/kira oranı ±2 yıl ile yeniden hesaplandı.",
+        "sens": lambda p, v, h, used: (f"Normal oran {p} yıl (kullanılan)" if used else f"Normal oran {p} yıl olsaydı") + f" → {v} · gereken S&P getirisi {h}",
+        "sens_ok": "✓ Üç durumda da karar aynı: sonuç bu varsayıma duyarlı değil.",
+        "sens_flip": "⚠ Karar değişiyor: bölge normali dikkatle doğrulanmalı.",
         "sec_ass": "VARSAYIMLAR VE KAYNAKLAR", "nosrc": "[kaynak yok]", "calc": "hesaplanan", "assume": "varsayım",
         "k": ["Kredi faizi", "Enflasyon", "Reel kredi faizi", "Kur sapması", "Kira emsali", "Normal oran", "Reel büyüme", "Maliyetler"],
         "mort": lambda m, y: f"{m}/ay (yıllık {y})", "fx_s": lambda g, y: f"TL {g} güçlü (yılda {y})",
@@ -297,7 +301,11 @@ TXT = {
                   "  so buyer wealth barely changes across scenarios."],
         "sec_read": "HOW TO READ", "h": "Hurdle", "read_lo": "renter wins comfortably",
         "read_md": "near the historical average, uncertain", "read_hi": "buying makes sense",
-        "sec_sens": "SENSITIVITY (main scenario, normal price/rent)", "sens": lambda p, v, h: f"{p} yrs → {v}, hurdle {h}",
+        "sec_sens": "WOULD THE RESULT CHANGE IF THE DISTRICT NORM IS OFF?",
+        "sens_sub": "Main scenario (year 5) recalculated with the normal price/rent ratio ±2 years.",
+        "sens": lambda p, v, h, used: (f"Normal ratio {p} yrs (used)" if used else f"If the normal ratio were {p} yrs") + f" → {v} · required S&P return {h}",
+        "sens_ok": "✓ Same verdict in all three cases: the result is not sensitive to this assumption.",
+        "sens_flip": "⚠ The verdict changes: verify the district norm carefully.",
         "sec_ass": "ASSUMPTIONS AND SOURCES", "nosrc": "[no source]", "calc": "calculated", "assume": "assumption",
         "k": ["Mortgage rate", "Inflation", "Real mortgage", "FX gap", "Rent comps", "Normal ratio", "Real growth", "Costs"],
         "mort": lambda m, y: f"{m}/mo (annual {y})", "fx_s": lambda g, y: f"TL {g} strong ({y}/yr)",
@@ -312,6 +320,55 @@ TXT = {
         "end": "Scenario analysis; not a forecast or personal investment advice.",
     },
 }
+
+
+def _V(v):
+    t = TXT[LANG]
+    return t["RENT"] if v == "KİRALA" else t["BUY"]
+
+
+def warnings_list(a, results, sens, sources):
+    t = TXT[LANG]
+    warns = list(a.warning)
+    if len({r["verdict"] for r in results}) > 1:
+        warns.append(t["w_flip"](", ".join(f"{scen_label(r['n'])}: {_V(r['verdict'])}" for r in results)))
+    if len({r["verdict"] for _, r in sens}) > 1:
+        warns.append(t["w_pr"])
+    if any(r["res"]["budget_short"] for r in results):
+        warns.append(t["w_bud"])
+    if a.hold < 5:
+        warns.append(t["w_tax"])
+    if not sources:
+        warns.append(t["w_src"])
+    return warns
+
+
+def assumption_rows(a, sources):
+    t = TXT[LANG]
+    r0 = (1 + a.annual_nominal) / (1 + a.infl_now) - 1
+    fx_ann = (1 + a.fx_gap) ** (1 / a.hold) - 1
+    if a.fx_gap > 0:
+        fx_txt = t["fx_s"](pct(a.fx_gap, 0), pct(fx_ann))
+    elif a.fx_gap < 0:
+        fx_txt = t["fx_w"](pct(-a.fx_gap, 0), pct(fx_ann))
+    else:
+        fx_txt = t["fx_0"]
+    k = t["k"]
+    rows = [
+        (k[0], t["mort"](pct(a.mortgage_monthly, 2), pct(a.annual_nominal)), sources.get("mortgage", "")),
+        (k[1], f"{pct(a.infl_now, 0)} → {pct(a.infl_long, 0)}", sources.get("inflation", "")),
+        (k[2], f"{pct(r0)} → {pct(a.real_normal)}", sources.get("real_normal", t["calc"])),
+        (k[3], fx_txt, sources.get("fx", "")),
+        (k[4], f"{tl(a.rent)}{t['permo']}", sources.get("rent", "")),
+        (k[5], t["prn"](num(a.pr_normal), a.pr_close_years), sources.get("pr_normal", "")),
+        (k[6], t["growth"](pct(a.real_growth), pct(a.depreciation)), sources.get("growth", t["assume"])),
+        (k[7], t["costs"](pct(a.buy_tx_cost, 0), pct(a.sell_tx_cost, 0), pct(a.own_cost)), sources.get("costs", "")),
+    ]
+    known = {"mortgage", "inflation", "real_normal", "fx", "rent", "pr_normal", "growth", "costs"}
+    for kk in sources:
+        if kk not in known:
+            rows.append((kk, sources[kk], ""))
+    return rows
 
 
 def report(a, results, sens, sources):
@@ -374,55 +431,216 @@ def report(a, results, sens, sources):
     out.append("")
 
     out.append(line(title=t["sec_sens"]))
+    out.append(t["sens_sub"])
     for prn, r in sens:
         x, s_ = r["hurdles"][1.0]
-        out.append(t["sens"](num(prn), V(r["verdict"]), t["out"] if s_ else pct(x)))
+        out.append("  " + t["sens"](num(prn), V(r["verdict"]), t["out"] if s_ else pct(x), abs(prn - a.pr_normal) < 1e-9))
+    out.append(t["sens_ok"] if len({r["verdict"] for _, r in sens}) == 1 else t["sens_flip"])
     out.append("")
 
-    r0 = (1 + a.annual_nominal) / (1 + a.infl_now) - 1
-    fx_ann = (1 + a.fx_gap) ** (1 / a.hold) - 1
-    if a.fx_gap > 0:
-        fx_txt = t["fx_s"](pct(a.fx_gap, 0), pct(fx_ann))
-    elif a.fx_gap < 0:
-        fx_txt = t["fx_w"](pct(-a.fx_gap, 0), pct(fx_ann))
-    else:
-        fx_txt = t["fx_0"]
-    k = t["k"]
-    rows = [
-        (k[0], t["mort"](pct(a.mortgage_monthly, 2), pct(a.annual_nominal)), sources.get("mortgage", "")),
-        (k[1], f"{pct(a.infl_now, 0)} → {pct(a.infl_long, 0)}", sources.get("inflation", "")),
-        (k[2], f"{pct(r0)} → {pct(a.real_normal)}", sources.get("real_normal", t["calc"])),
-        (k[3], fx_txt, sources.get("fx", "")),
-        (k[4], f"{tl(a.rent)}{t['permo']}", sources.get("rent", "")),
-        (k[5], t["prn"](num(a.pr_normal), a.pr_close_years), sources.get("pr_normal", "")),
-        (k[6], t["growth"](pct(a.real_growth), pct(a.depreciation)), sources.get("growth", t["assume"])),
-        (k[7], t["costs"](pct(a.buy_tx_cost, 0), pct(a.sell_tx_cost, 0), pct(a.own_cost)), sources.get("costs", "")),
-    ]
+    rows = assumption_rows(a, sources)
     out.append(line(title=t["sec_ass"]))
     for kk, v, s_ in rows:
         out.append(f"{kk:<17}{v:<40}{('[' + s_ + ']') if s_ else t['nosrc']}")
-    known = {"mortgage", "inflation", "real_normal", "fx", "rent", "pr_normal", "growth", "costs"}
-    for kk in sources:
-        if kk not in known:
-            out.append(f"{kk:<17}{sources[kk]}")
     out.append("")
 
-    warns = list(a.warning)
-    if len({r["verdict"] for r in results}) > 1:
-        warns.append(t["w_flip"](", ".join(f"{scen_label(r['n'])}: {V(r['verdict'])}" for r in results)))
-    if len({r["verdict"] for _, r in sens}) > 1:
-        warns.append(t["w_pr"])
-    if any(r["res"]["budget_short"] for r in results):
-        warns.append(t["w_bud"])
-    if a.hold < 5:
-        warns.append(t["w_tax"])
-    if not sources:
-        warns.append(t["w_src"])
+    warns = warnings_list(a, results, sens, sources)
     out.append(line(title=t["sec_warn"]))
     out.extend(f"• {w}" for w in warns) if warns else out.append(f"• {t['w_none']}")
     out.append("═" * W)
     out.append(f"Model v{VERSION}. {t['end']}")
     return "\n".join(out)
+
+
+HTML_CSS = """
+:root{--ink:#101828;--muted:#667085;--line:#eaecf0;--blue:#175cd3}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(180deg,#eef4ff 0,#f5f7fa 260px);margin:0;padding:20px;color:var(--ink)}
+.card{max-width:1080px;margin:auto;background:#fff;padding:26px;border-radius:18px;box-shadow:0 8px 30px #1018281a}
+h2{margin:0 0 4px;font-size:24px}.sub{color:var(--muted);margin:0;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+.lang{display:inline-flex;border:1px solid #d0d5dd;border-radius:9px;overflow:hidden;flex-shrink:0}
+.lang button{border:0;background:#fff;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--muted)}
+.lang button.on{background:var(--ink);color:#fff}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:24px}.grid>div{min-width:0}
+.panel{border:1px solid #e4e7ec;border-radius:12px;background:#fff;box-shadow:0 1px 2px #1018280d;margin-bottom:14px}
+.ph{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #eaecf0}
+.ph span{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.ph em{font-style:normal;font-size:12px;color:var(--muted);text-align:right}
+.sum{padding:16px}.sumtop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sumtop h3{margin:0;font-size:26px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.chip.rent{background:#ecfdf3;color:#067647}.chip.rent i{background:#17b26a}
+.chip.buy{background:#fff4ed;color:#b93815}.chip.buy i{background:#ef6820}
+.chip.mix{background:#f2f4f7;color:#344054}.chip.mix i{background:#667085}
+.sumsub{margin:6px 0 0;color:#475467;font-size:14px;line-height:1.5}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #eaecf0}
+.kpi{padding:14px 16px;border-right:1px solid #eaecf0}.kpi:last-child{border-right:0}
+.kpi small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:22px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;font-weight:600;margin-top:2px;color:var(--muted)}
+.pos{color:#067647!important}.neg{color:#b93815!important}
+table.ft{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.ft th{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:10px;background:#f9fafb;border-bottom:1px solid #eaecf0;white-space:nowrap}
+table.ft td{padding:11px 10px;border-bottom:1px solid #f2f4f7;text-align:right;font-size:14px;font-weight:600;white-space:nowrap}
+table.ft th:first-child,table.ft td:first-child{text-align:left;padding-left:16px}
+table.ft td:first-child{color:#475467;font-weight:500}
+table.ft tr:last-child td{border-bottom:0}
+table.ft .m{background:#f5f8ff}table.ft th.m{color:var(--blue)}
+table.ft th .tagm{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#eff4ff;color:var(--blue);font-size:10px}
+table.ft .chip{padding:3px 8px;font-size:12px;gap:5px}
+table.ft tr.sub td{font-size:13px;color:#667085;font-weight:500}
+.scroll{overflow-x:auto}
+.kv{padding:6px 16px 12px}.kv div{padding:9px 0;border-bottom:1px solid #f2f4f7}.kv div:last-child{border-bottom:0}
+.kv small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kv b{display:block;font-size:14px;margin-top:2px;font-variant-numeric:tabular-nums}
+.kv i{display:block;font-style:normal;font-size:11.5px;color:#475467;margin-top:2px}
+.kv i.no{color:#b93815}
+.list{margin:0;padding:12px 16px 12px 32px;font-size:13px;color:#344054;line-height:1.55}
+.list.ok{color:var(--muted)}
+.list li.u{font-weight:700}
+.sx{margin:12px 16px 0;font-size:12.5px;color:var(--muted)}
+.sv{margin:0 16px 12px;font-size:13px;font-weight:700}
+.foot{font-size:12px;color:var(--muted);line-height:1.55;border-top:1px solid #eee;padding-top:12px;margin-top:4px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(2){border-right:0}.kpi:nth-child(-n+2){border-bottom:1px solid #eaecf0}}
+"""
+
+HTXT = {
+    "tr": {"page": "Ev Al vs Kirada Kal — Rapor", "h": "🏠 Ev Almak mı, Kirada Kalıp Yatırım mı?",
+           "sub": "Tüm tutarlar bugünün TL'siyle (enflasyondan arındırılmış).", "sum": "Sonuç",
+           "sumr": "Ana senaryo · faiz 5. yılda normale döner", "gap": "Servet farkı", "today": "bugünün TL'siyle",
+           "ahead_b": lambda d: f"Alıcı {d} önde", "ahead_r": lambda d: f"Kiracı {d} önde",
+           "fixed": lambda m: f"sabit, {m} ay", "tbl": "Senaryolar", "tblr": "Faizin normale dönüş hızına göre",
+           "col": "Normale dönüş", "main": "ANA", "hz": "Eşik getiri", "inp": "Ev ve kredi",
+           "ass": "Varsayımlar ve kaynaklar", "sens": "Bölge normali yanlışsa sonuç değişir mi?", "sensr": "Normal fiyat/kira ±2 yıl · ana senaryo",
+           "warn": "Uyarılar"},
+    "en": {"page": "Buy vs Rent in Türkiye — Report", "h": "🏠 Buy a Home or Rent and Invest?",
+           "sub": "All amounts in today's TL (inflation-adjusted).", "sum": "Result",
+           "sumr": "Main scenario · rates normalize in year 5", "gap": "Wealth gap", "today": "in today's TL",
+           "ahead_b": lambda d: f"Buyer ahead by {d}", "ahead_r": lambda d: f"Renter ahead by {d}",
+           "fixed": lambda m: f"fixed, {m} months", "tbl": "Scenarios", "tblr": "By how fast rates normalize",
+           "col": "Normalizes", "main": "MAIN", "hz": "Hurdle return", "inp": "Home and mortgage",
+           "ass": "Assumptions and sources", "sens": "Would the result change if the district norm is off?", "sensr": "Normal price/rent ±2 yrs · main scenario",
+           "warn": "Warnings"},
+}
+
+
+def _html_card(a, results, sens, sources):
+    from html import escape as E
+    t, h = TXT[LANG], HTXT[LANG]
+    main = next(r for r in results if r["n"] == MAIN_SCENARIO)
+    n = len(results)
+    n_rent = sum(1 for r in results if r["verdict"] == "KİRALA")
+    n_buy = n - n_rent
+    if n_rent == n or n_buy == n:
+        chip_cls = "rent" if n_rent == n else "buy"
+        chip_txt = t["all"](n, _V(results[0]["verdict"])).split(": ", 1)[1].rstrip(".")
+    else:
+        chip_cls = "mix"
+        chip_txt = t["mix"](n, max(n_rent, n_buy), t["RENT"] if n_rent >= n_buy else t["BUY"]).split(": ", 1)[1].rstrip(".")
+    hz, sat = main["hurdles"][1.0]
+    if sat and hz >= REALISTIC_MAX:
+        sent = t["sat_hi"]
+    elif sat:
+        sent = t["sat_lo"]
+    else:
+        sent = t["hur1"] + " " + t["hur2"](pct(hz), pct(a.benchmark, 0))
+    d = main["res"]["buyer"] - main["res"]["renter"]
+    big = t["TIE"] if main["margin"] < 0.01 else _V(main["verdict"])
+    ahead = h["ahead_b"](pct(main["margin"], 0)) if d >= 0 else h["ahead_r"](pct(main["margin"], 0))
+    pmt = annuity(a.price * (1 - a.down_pct), a.mortgage_monthly, a.term * 12)
+
+    def vchip(r):
+        if r["margin"] < 0.01:
+            return f"<span class='chip mix'><i></i>{t['TIE']}</span>"
+        c = "buy" if r["verdict"] == "AL" else "rent"
+        return f"<span class='chip {c}'><i></i>{_V(r['verdict'])} +{pct(r['margin'], 0)}</span>"
+
+    def hc(x):
+        return t["out"] if x[1] else pct(x[0])
+
+    def trow(label, f, cls="", rc=""):
+        cells = "".join(f"<td class='{(cls(r) if callable(cls) else cls)}{' m' if r['n'] == MAIN_SCENARIO else ''}'>{f(r)}</td>" for r in results)
+        return f"<tr class='{rc}'><td>{E(label)}</td>{cells}</tr>"
+
+    head = "".join(f"<th class='{'m' if r['n'] == MAIN_SCENARIO else ''}'>{E(scen_label(r['n']))}"
+                   + (f"<span class='tagm'>{h['main']}</span>" if r['n'] == MAIN_SCENARIO else "") + "</th>" for r in results)
+    table = (f"<thead><tr><th>{h['col']}</th>{head}</tr></thead><tbody>"
+             + trow(t["r_ver"].title() if LANG == "en" else "Karar", vchip)
+             + trow(t["r_buy"], lambda r: mn(r["res"]["buyer"]), lambda r: "pos" if r["res"]["buyer"] >= r["res"]["renter"] else "")
+             + trow(t["r_rent"].rstrip("*"), lambda r: mn(r["res"]["renter"]), lambda r: "pos" if r["res"]["renter"] > r["res"]["buyer"] else "")
+             + trow(h["hz"], lambda r: hc(r["hurdles"][1.0]))
+             + trow(t["r_15"].strip(), lambda r: hc(r["hurdles"][1.15]), "", "sub")
+             + trow(t["r_35"].strip(), lambda r: hc(r["hurdles"][1.35]), "", "sub")
+             + trow(t["r_refi"], lambda r: E(scen_label(r["refi_year"])) if r["refi_year"] else t["none"], "", "sub")
+             + "</tbody>")
+
+    pr_now = a.price / (a.rent * 12)
+    status = t["EXP"] if pr_now > a.pr_normal * 1.03 else (t["CHP"] if pr_now < a.pr_normal * 0.97 else t["NRM"])
+    home = [(t["price"], tl(a.price), ""), (t["rent"], tl(a.rent) + t["permo"], ""),
+            (t["pr"], f"{num(pr_now)} {t['yr']}", f"{t['norm']} {num(a.pr_normal)} {t['yr']} → {status}"),
+            (t["start"], tl(a.price * (a.down_pct + a.buy_tx_cost)), "")]
+    kv_home = "".join(f"<div><small>{E(k)}</small><b>{E(v)}</b>{f'<i>{E(x)}</i>' if x else ''}</div>" for k, v, x in home)
+    kv_ass = "".join(f"<div><small>{E(k)}</small><b>{E(v)}</b><i class='{'' if s_ else 'no'}'>{E(s_) if s_ else E(t['nosrc'].strip('[]'))}</i></div>"
+                     for k, v, s_ in assumption_rows(a, sources))
+    sens_rows = "".join(
+        f"<li{' class=\'u\'' if abs(prn - a.pr_normal) < 1e-9 else ''}>{E(t['sens'](num(prn), _V(r['verdict']), t['out'] if r['hurdles'][1.0][1] else pct(r['hurdles'][1.0][0]), abs(prn - a.pr_normal) < 1e-9))}</li>"
+        for prn, r in sens)
+    same = len({r["verdict"] for _, r in sens}) == 1
+    sens_html = (f"<p class='sx'>{E(t['sens_sub'])}</p><ul class='list'>{sens_rows}</ul>"
+                 f"<p class='sv {'pos' if same else 'neg'}'>{E(t['sens_ok'] if same else t['sens_flip'])}</p>")
+    warns = warnings_list(a, results, sens, sources)
+    warn_html = (f"<ul class='list'>" + "".join(f"<li>{E(w)}</li>" for w in warns) + "</ul>") if warns else f"<ul class='list ok'><li>{t['w_none']}</li></ul>"
+    title = E(a.title) if a.title else ""
+    stock_note = E(t["foot"](pct(a.stock_usd_real, 0)).lstrip("* "))
+
+    return f"""<div class="card lv" data-lang="{LANG}" data-title="{E(h['page'])}">
+<div class="top"><div><h2>{h['h']}</h2><p class="sub">{(title + ' · ') if title else ''}{h['sub']}</p></div>
+<div class="lang"><button data-set="tr">TR</button><button data-set="en">EN</button></div></div>
+<div class="grid">
+<div>
+ <div class="panel"><div class="ph"><span>{h['inp']}</span></div><div class="kv">{kv_home}</div></div>
+ <div class="panel"><div class="ph"><span>{h['ass']}</span></div><div class="kv">{kv_ass}</div></div>
+</div>
+<div>
+ <div class="panel"><div class="ph"><span>{h['sum']}</span><em>{h['sumr']}</em></div>
+  <div class="sum"><div class="sumtop"><h3>{big}</h3><span class="chip {chip_cls}"><i></i>{E(chip_txt)}</span></div><p class="sumsub">{E(sent)}</p></div>
+  <div class="kpis">
+   <div class="kpi"><small>{h['gap']}</small><b>{mn(abs(d))}</b><div class="d {'neg' if d >= 0 else 'pos'}">{E(ahead)}</div></div>
+   <div class="kpi"><small>{t['r_buy']}</small><b>{mn(main['res']['buyer'])}</b><div class="d">{h['today']}</div></div>
+   <div class="kpi"><small>{t['r_rent'].rstrip('*')}</small><b>{mn(main['res']['renter'])}</b><div class="d">{h['today']}</div></div>
+   <div class="kpi"><small>{t['pmt']}</small><b>{tl(pmt)}</b><div class="d">{h['fixed'](a.term * 12)}</div></div>
+  </div></div>
+ <div class="panel"><div class="ph"><span>{h['tbl']}</span><em>{h['today']} · {h['tblr']}</em></div><div class="scroll"><table class="ft">{table}</table></div></div>
+ <div class="panel"><div class="ph"><span>{h['sens']}</span><em>{h['sensr']}</em></div>{sens_html}</div>
+ <div class="panel"><div class="ph"><span>{h['warn']}</span></div>{warn_html}</div>
+</div>
+</div>
+<div class="foot">{stock_note} Model v{VERSION}. {E(t['end'])}</div>
+</div>
+"""
+
+
+def html_report(a, results, sens, sources):
+    global LANG
+    first = LANG
+    cards = []
+    for lg in (first, "en" if first == "tr" else "tr"):
+        LANG = lg
+        cards.append(_html_card(a, results, sens, sources))
+    LANG = first
+    js = """<script>
+(function(){var d=document.documentElement.getAttribute('data-default'),l=d;
+try{var s=localStorage.getItem('bvr_lang');if(s==='tr'||s==='en')l=s}catch(e){}
+function show(x){document.querySelectorAll('.lv').forEach(function(c){var on=c.getAttribute('data-lang')===x;c.style.display=on?'':'none';
+ if(on)document.title=c.getAttribute('data-title');c.querySelectorAll('.lang button').forEach(function(b){b.className=b.getAttribute('data-set')===x?'on':''})});
+ document.documentElement.lang=x;try{localStorage.setItem('bvr_lang',x)}catch(e){}}
+document.querySelectorAll('.lang button').forEach(function(b){b.onclick=function(){show(b.getAttribute('data-set'))}});show(l)})();
+</script>"""
+    return (f'<!doctype html>\n<html lang="{first}" data-default="{first}"><head><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{HTXT[first]["page"]}</title>'
+            f'<style>{HTML_CSS}</style></head>\n<body>\n' + "\n".join(cards) + js + "\n</body></html>\n")
 
 
 def main():
@@ -454,6 +672,7 @@ def main():
     p.add_argument("--source", action="append", default=[], help="anahtar=kaynak; anahtarlar: mortgage, inflation, real_normal, fx, rent, pr_normal, growth, costs")
     p.add_argument("--warning", action="append", default=[], help="Rapora eklenecek uyarı")
     p.add_argument("--lang", choices=["tr", "en"], default="tr", help="Rapor dili / report language")
+    p.add_argument("--html", type=str, default=None, help="Ayrıca bu yola görsel HTML rapor yaz / also write a visual HTML report")
     p.add_argument("--json", action="store_true", help="Raporu değil makine okunur JSON çıktısını bas")
     a = p.parse_args()
     global LANG
@@ -476,6 +695,10 @@ def main():
                          ensure_ascii=False, indent=2))
         return
     print(report(a, results, sens, sources))
+    if a.html:
+        with open(a.html, "w", encoding="utf-8") as fh:
+            fh.write(html_report(a, results, sens, sources))
+        print(f"\nHTML: {a.html}")
 
 
 if __name__ == "__main__":

@@ -104,7 +104,7 @@ Everything is computed in **today's TL** (real terms). Each uncertain quantity r
 
 | Part | Treatment |
 |---|---|
-| **House price** | Price/rent ratio reverts to the district's normal over 7 years, then grows with rent. Building ageing (default 0.5%/yr) applies to both price and rent. |
+| **House price** | Price/rent ratio reverts to the segment's normal over 7 years, then grows with rent. Normal = area long-run ratio × (similar homes' ratio today ÷ area ratio today), computed by the script from `--pr-area-normal`, `--pr-area-now`, `--pr-segment-now`. Building ageing (default 0.5%/yr) applies to both price and rent. |
 | **Rent, salary, long-run house price** | Same real growth (default +1%/yr), so no gap opens between them. |
 | **Mortgage** | Fixed TL instalment from the bank's **monthly nominal** rate, deflated by inflation month by month. A fixed-rate loan gets lighter when inflation is high. |
 | **Inflation & market real mortgage rate** | Start from the latest TÜİK CPI and today's real rate; revert to the long-run level (from bond-market breakeven) and a normal real rate (2%) in N years. The report shows N = 2 / 5 / 8 / never. |
@@ -119,7 +119,7 @@ Everything is computed in **today's TL** (real terms). Each uncertain quantity r
 - **Capital gains tax unit bug** fixed (real sale value was compared with a nominal basis).
 - **Normalization speed** shown as four columns instead of one hidden assumption.
 - **Real exchange rate gap** added for the renter's USD assets.
-- **District-level normal price/rent ratio** required, with a strict comparable-selection procedure; sensitivity at ±2.
+- **Segment-adjusted normal price/rent ratio** (luxury/new/site homes are not wrongly called expensive), with a strict comparable-selection procedure; sensitivity at ±2.
 - **Costs:** buying 6% (was 2%), ownership 1% excluding aidat (was 1.5%).
 - **Visual HTML report** (`--html`) for real listings, in the playground's dashboard design.
 - **Fixed-format report** (Turkish or English via `--lang`) printed by the script, so output is identical across AI models.

@@ -40,24 +40,29 @@ to the script with `--source key="Source, date"`.
   dates and comparability gaps. If credible comparables cannot be found, ask the user for rent.
 - Listing prices exceed transaction prices (bargaining). Mention this when relevant.
 
-### 2.2 Normal price/rent ratio (`--pr-normal`, key `pr_normal`), REQUIRED
-This is the most important assumption. Ratios differ structurally by district (e.g. roughly 10 years
-in some Istanbul districts and 20–26 in others), so one national number is wrong.
-1. Use a **district-level long-run average** (at least 8–10 years, a full cycle).
-2. Take the current ratio and the historical average **from the same source and method**
-   (e.g. Endeksa with Endeksa, or TCMB values with TCMB rents). Never mix sources: listing-based and
-   appraisal-based ratios differ by several years.
-3. If district history is too short: normal = city long-run average × (district current ratio ÷ city
-   current ratio), which keeps the district's structural premium or discount.
-4. **Adjust for the home's segment.** Luxury, new, site/residence or large homes structurally trade at a
-   higher price/rent than the district average (and old or small ones lower). Comparing such a home with
-   the district average would wrongly call it "expensive". Compute the segment's current ratio from
-   comparables that match the target (same district, age band, size, site status, quality) for both sale
-   and rent, from the same source, and use:
-   `--pr-normal` = district normal × (segment current ratio ÷ district current ratio).
-   The target is then judged against homes like it; only its own deviation from that segment is treated
-   as mispricing. State the segment ratio, sample sizes and the multiplier in `--source pr_normal=...`.
-5. The report prints sensitivity at normal ±2; mention if the verdict flips.
+### 2.2 Normal price/rent ratio (key `pr_normal`), REQUIRED
+This is the most important assumption. Ratios differ structurally by district (roughly 10 years in some
+Istanbul districts and 20–26 in others) and by type of home (luxury, new, site/residence and large homes
+trade at higher ratios). Long histories exist only at district or city level; the home's segment can only be
+measured today. So combine them and **let the script do the arithmetic** with three measured inputs:
+
+| Flag | What to measure |
+|---|---|
+| `--pr-area-normal` | District long-run average ratio (at least 8–10 years, a full cycle). If no district history, use the city's. |
+| `--pr-area-now` | The same area's ratio **today**, from the same source and method as the segment figure below. |
+| `--pr-segment-now` | Today's ratio for homes like the target in that area: same age band, similar size and rooms, same site/residence status and quality. Median sale price per m² ÷ (12 × median rent per m²), sale and rent listings from the same platform and date. |
+
+The script computes normal = area normal × (segment now ÷ area now) and prints this formula in the report.
+The premium of the segment over its area is treated as structural; only the cycle of the area reverts.
+
+Rules:
+- Never mix sources inside a ratio pair: listing-based and appraisal-based ratios differ by several years.
+  `--pr-area-now` and `--pr-segment-now` must come from the same platform; `--pr-area-normal` and the
+  historical series it comes from must share one method.
+- Report sample sizes, dates and platforms in `--source pr_normal="..."`.
+- Use `--pr-normal` directly only when the user supplies a normal ratio or the segment cannot be measured;
+  then add a `--warning` saying the home is compared with the area average.
+- The report shows sensitivity at normal ±2; mention it if the verdict flips.
 
 ### 2.3 Building age (`--depreciation`)
 - Default 0.005 (0.5%/year real ageing, applied to the house and its rent).
@@ -114,12 +119,12 @@ From this skill's folder:
 python3 scripts/buy_vs_rent.py \
   --price 8000000 --rent 30000 \
   --mortgage-monthly 0.026 --infl-now 0.30 --infl-long 0.20 \
-  --pr-normal 19 --fx-gap 0.07 \
+  --pr-area-normal 19 --pr-area-now 22 --pr-segment-now 26.4 --fx-gap 0.07 \
   --title "Kadıköy, 3+1, 12 yaşında bina" \
   --source mortgage="Banka X, 07.12.2026" \
   --source inflation="TÜİK Kasım 2026; 10Y DİBS ve TÜFE'ye endeksli DİBS, 19.11.2026" \
   --source rent="12 ilan, aynı mahalle, medyan, 07.12.2026" \
-  --source pr_normal="Endeksa ilçe 10 yıllık ortalama" \
+  --source pr_normal="Endeksa ilçe 10 yıl ort.; ilçe ve segment bugün: 48 satış / 35 kira ilanı, aynı platform, 07.12.2026" \
   --source fx="TCMB REK Kasım 2026 / 15 yıllık ortalama" \
   --html report.html
 ```

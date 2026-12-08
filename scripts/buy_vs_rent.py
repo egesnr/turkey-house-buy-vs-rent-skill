@@ -215,7 +215,13 @@ def validate(a):
     if not (0 < a.mortgage_monthly < 0.2): e.append("--mortgage-monthly ondalık aylık faiz olmalı (ör. 0.026 = %2,6/ay)")
     if not (-0.5 < a.infl_now < 3): e.append("--infl-now ondalık yıllık enflasyon olmalı (ör. 0.30)")
     if not (-0.5 < a.infl_long < 3): e.append("--infl-long ondalık yıllık enflasyon olmalı (ör. 0.20)")
-    if a.pr_normal <= 0: e.append("--pr-normal pozitif olmalı (yıl cinsinden fiyat/yıllık kira)")
+    chain = [a.pr_area_normal, a.pr_area_now, a.pr_segment_now]
+    if a.pr_normal is None and any(x is None for x in chain):
+        e.append("Normal oran gerekli: ya --pr-normal ya da --pr-area-normal, --pr-area-now ve --pr-segment-now birlikte verilmeli")
+    if a.pr_normal is not None and any(x is not None for x in chain):
+        e.append("--pr-normal ile --pr-area-* / --pr-segment-now birlikte verilemez; birini seçin")
+    if any(x is not None and x <= 0 for x in chain + [a.pr_normal]):
+        e.append("Fiyat/kira oranları pozitif olmalı (yıl)")
     if a.pr_close_years < 1: e.append("--pr-close-years en az 1 olmalı")
     if not (0 <= a.buy_tx_cost < 0.5): e.append("--buy-tx-cost [0, 0.5) aralığında olmalı")
     if not (0 <= a.sell_tx_cost < 0.5): e.append("--sell-tx-cost [0, 0.5) aralığında olmalı")
@@ -252,7 +258,7 @@ TXT = {
         "hur1": "Ana senaryoda (5. yıl) kiracının yakalaması için S&P'nin dolar bazında",
         "hur2": lambda h, b: f"yılda {h} reel getirmesi gerekiyor (tarihsel referans ~{b}).",
         "sec_home": "EV VE KREDİ", "price": "Fiyat", "rent": "Kira", "permo": "/ay", "pr": "Fiyat/kira", "yr": "yıl",
-        "norm": "Bölge normali", "EXP": "PAHALI", "CHP": "UCUZ", "NRM": "NORMAL", "start": "Başlangıç parası",
+        "norm": "Normal oran", "EXP": "PAHALI", "CHP": "UCUZ", "NRM": "NORMAL", "start": "Başlangıç parası",
         "pmt": "Aylık taksit", "fixed": lambda m, r: f"(sabit, {m} ay, {r}/ay)", "ratio": "Taksit / gelir",
         "budget": "Konut bütçesi", "budget_v": lambda p: f"gelirin {p}'i",
         "sec_res": lambda h: f"SONUÇ (bugünün parasıyla, {h} yıl)", "r_norm": "Faiz normale dönüş",
@@ -272,7 +278,8 @@ TXT = {
         "k": ["Kredi faizi", "Enflasyon", "Reel kredi faizi", "Kur sapması", "Kira emsali", "Normal oran", "Reel büyüme", "Maliyetler"],
         "mort": lambda m, y: f"{m}/ay (yıllık {y})", "fx_s": lambda g, y: f"TL {g} güçlü (yılda {y})",
         "fx_w": lambda g, y: f"TL {g} zayıf (yılda {y})", "fx_0": "sapma yok",
-        "prn": lambda p, y: f"{p} yıl, {y} yılda", "growth": lambda g, d: f"kira/ev/maaş {g}, yıpranma {d}",
+        "prn": lambda p, y: f"{p} yıl, {y} yılda",
+        "chain": lambda n, sg, ar: f" = {n} × ({sg} / {ar})", "growth": lambda g, d: f"kira/ev/maaş {g}, yıpranma {d}",
         "costs": lambda b, s, o: f"alım {b}, satış {s}, sahiplik {o}/yıl",
         "sec_warn": "UYARILAR", "w_flip": lambda f: f"Karar normalleşme hızına göre değişiyor ({f}).",
         "w_pr": "Karar normal fiyat/kira varsayımına duyarlı; bölge normali dikkatle doğrulanmalı.",
@@ -290,7 +297,7 @@ TXT = {
         "hur1": "Main scenario (year 5): to catch up, the renter needs the S&P to return",
         "hur2": lambda h, b: f"{h} real per year in USD (historical reference ~{b}).",
         "sec_home": "HOME AND MORTGAGE", "price": "Price", "rent": "Rent", "permo": "/mo", "pr": "Price/rent", "yr": "yrs",
-        "norm": "District norm", "EXP": "EXPENSIVE", "CHP": "CHEAP", "NRM": "FAIR", "start": "Starting money",
+        "norm": "Normal ratio", "EXP": "EXPENSIVE", "CHP": "CHEAP", "NRM": "FAIR", "start": "Starting money",
         "pmt": "Monthly payment", "fixed": lambda m, r: f"(fixed, {m} months, {r}/mo)", "ratio": "Payment/income",
         "budget": "Housing budget", "budget_v": lambda p: f"{p} of income",
         "sec_res": lambda h: f"RESULT (today's money, {h} years)", "r_norm": "Rates normalize",
@@ -310,7 +317,8 @@ TXT = {
         "k": ["Mortgage rate", "Inflation", "Real mortgage", "FX gap", "Rent comps", "Normal ratio", "Real growth", "Costs"],
         "mort": lambda m, y: f"{m}/mo (annual {y})", "fx_s": lambda g, y: f"TL {g} strong ({y}/yr)",
         "fx_w": lambda g, y: f"TL {g} weak ({y}/yr)", "fx_0": "no gap",
-        "prn": lambda p, y: f"{p} yrs, over {y} yrs", "growth": lambda g, d: f"rent/home/pay {g}, ageing {d}",
+        "prn": lambda p, y: f"{p} yrs, over {y} yrs",
+        "chain": lambda n, sg, ar: f" = {n} × ({sg} / {ar})", "growth": lambda g, d: f"rent/home/pay {g}, ageing {d}",
         "costs": lambda b, s, o: f"buy {b}, sell {s}, own {o}/yr",
         "sec_warn": "WARNINGS", "w_flip": lambda f: f"The verdict changes with normalization speed ({f}).",
         "w_pr": "The verdict is sensitive to the normal price/rent ratio; verify the district norm carefully.",
@@ -360,7 +368,7 @@ def assumption_rows(a, sources):
         (k[2], f"{pct(r0)} → {pct(a.real_normal)}", sources.get("real_normal", t["calc"])),
         (k[3], fx_txt, sources.get("fx", "")),
         (k[4], f"{tl(a.rent)}{t['permo']}", sources.get("rent", "")),
-        (k[5], t["prn"](num(a.pr_normal), a.pr_close_years), sources.get("pr_normal", "")),
+        (k[5], t["prn"](num(a.pr_normal), a.pr_close_years) + (t["chain"](num(a.pr_chain[0]), num(a.pr_chain[2]), num(a.pr_chain[1])) if a.pr_chain else ""), sources.get("pr_normal", "")),
         (k[6], t["growth"](pct(a.real_growth), pct(a.depreciation)), sources.get("growth", t["assume"])),
         (k[7], t["costs"](pct(a.buy_tx_cost, 0), pct(a.sell_tx_cost, 0), pct(a.own_cost)), sources.get("costs", "")),
     ]
@@ -441,7 +449,7 @@ def report(a, results, sens, sources):
     rows = assumption_rows(a, sources)
     out.append(line(title=t["sec_ass"]))
     for kk, v, s_ in rows:
-        out.append(f"{kk:<17}{v:<40}{('[' + s_ + ']') if s_ else t['nosrc']}")
+        out.append(f"{kk:<17}{v:<{max(40, len(v) + 2)}}{('[' + s_ + ']') if s_ else t['nosrc']}")
     out.append("")
 
     warns = warnings_list(a, results, sens, sources)
@@ -650,7 +658,10 @@ def main():
     p.add_argument("--mortgage-monthly", type=float, required=True, help="Bankanın aylık nominal faizi, ondalık (0.026 = %%2,6)")
     p.add_argument("--infl-now", type=float, required=True, help="Son açıklanan yıllık TÜFE, ondalık")
     p.add_argument("--infl-long", type=float, required=True, help="Uzun vadeli enflasyon (tahvil piyasasından), ondalık")
-    p.add_argument("--pr-normal", type=float, required=True, help="Segmentin normal fiyat/yıllık kira oranı (yıl)")
+    p.add_argument("--pr-normal", type=float, default=None, help="Segmentin normal fiyat/yıllık kira oranı (yıl). Ya bunu ya da aşağıdaki üçünü verin")
+    p.add_argument("--pr-area-normal", type=float, default=None, help="İlçenin (veya şehrin) uzun dönem ortalama fiyat/kira oranı")
+    p.add_argument("--pr-area-now", type=float, default=None, help="İlçenin (veya şehrin) bugünkü fiyat/kira oranı, segmentle aynı kaynaktan")
+    p.add_argument("--pr-segment-now", type=float, default=None, help="Hedefe benzer evlerin bugünkü fiyat/kira oranı, aynı kaynaktan")
     p.add_argument("--down-pct", type=float, default=0.50)
     p.add_argument("--term", type=int, default=10, help="Kredi vadesi (yıl)")
     p.add_argument("--hold", type=int, default=10, help="Elde tutma süresi (yıl)")
@@ -678,6 +689,10 @@ def main():
     global LANG
     LANG = a.lang
     validate(a)
+    a.pr_chain = None
+    if a.pr_normal is None:
+        a.pr_chain = (a.pr_area_normal, a.pr_area_now, a.pr_segment_now)
+        a.pr_normal = a.pr_area_normal * a.pr_segment_now / a.pr_area_now
     a.annual_nominal = (1 + a.mortgage_monthly) ** 12 - 1
     sources = dict(s.split("=", 1) for s in a.source)
 

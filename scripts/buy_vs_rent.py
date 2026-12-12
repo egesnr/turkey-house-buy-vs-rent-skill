@@ -25,7 +25,8 @@ Model özeti (her şey bugünün TL'si ile, yani reel):
   S&P DOLAR bazında reel yıllık getiri. Tahmin değil, çözümdür.
 - 5 yıldan önce satışta değer artış kazancı vergisi (endekslenmiş maliyetle, basitleştirilmiş).
 
-Bu script girdiyi doğrular ve RAPORU KENDİSİ biçimlendirir. Raporu yeniden yazmayın.
+Bu script girdiyi doğrular ve ÇIKTIYI KENDİSİ biçimlendirir: varsayılan çıktı sohbete aynen
+yazılacak kısa mesajdır; --html etkileşimli raporu, --full uzun metin raporunu verir. Yeniden yazmayın.
 Hatalı girdide script'i düzenlemeyin; argümanları düzeltip yeniden çalıştırın.
 """
 import argparse
@@ -468,6 +469,48 @@ def assumption_rows(a, sources):
     return rows
 
 
+def chat_message(a, results, ins):
+    """Sohbete yazılacak mesajın TAMAMI. Ajan bunu olduğu gibi kopyalar; başka metin eklemez.
+    Markdown kullanmaz, böylece her platformda aynı görünür."""
+    t, h = TXT[LANG], HTXT[LANG]
+    main = next(r for r in results if r["n"] == MAIN_SCENARIO)
+    n = len(results)
+    n_rent = sum(1 for r in results if r["verdict"] == "KİRALA")
+    k = max(n_rent, n - n_rent)
+    if main["margin"] < 0.01:
+        v = t["TIE"]
+    else:
+        v = t["RENT"] if n_rent > n - n_rent else t["BUY"] if n_rent < n - n_rent else _V(main["verdict"])
+    d = main["res"]["buyer"] - main["res"]["renter"]
+    hz, sat = main["hurdles"][1.0]
+    bp, br = ins["be_price"], ins["be_rent"]
+    _, prem, status = premium(a, t)
+    rlo, rhi = a.rent_range or (None, None)
+    k_ = lambda x: tl(round(x, -2)).replace(" TL", "")
+    tr = LANG == "tr"
+    gap = (h["ro_b"] if d >= 0 else h["ro_r"]).format(d=mn(abs(d)) + " TL")
+    rent_x = ", ".join(x for x in ((f"{a.rent_n} emsal" if tr else f"{a.rent_n} comparables") if a.rent_n else "",
+                                   f"{k_(rlo)}–{k_(rhi)}" if rlo else "") if x)
+    lines = [
+        f"🏠 {a.title}" if a.title else f"🏠 {h['h']}",
+        f"{'KARAR' if tr else 'VERDICT'}: {v} ({h['vsub'](k, n)})",
+        "",
+        f"• {h['s_gap']}: {gap} (S&P {pct(a.stock_usd_real, 0)}, {h['today']})",
+        f"• {h['s_be']}: " + (t["out"] if sat else pct(hz)) +
+        (f" ({'üstünde kiralamak, altında almak kazanır' if tr else 'renting wins above it, buying below'}; "
+         f"{h['hist']} ~{pct(a.benchmark, 0)})"),
+        f"• {h['s_fair']}: " + (h["fair_v"](mn(bp)) + f" ({t['vs_list'](pct(abs(1 - bp / a.price), 0), bp < a.price)})"
+                                if bp else t["na"]),
+        f"• {h['s_rent']}: {h['rent_v'](tl(round(a.rent, -2)))}" + (f" ({rent_x})" if rent_x else ""),
+        f"• {h['flag'](pct(abs(prem), 0), status)}",
+    ]
+    if a.html:
+        lines += ["", ("📊 Etkileşimli rapor (grafik, senaryolar, varsayımlar ve kaynaklar): "
+                       if tr else "📊 Interactive report (chart, scenarios, assumptions and sources): ") + os.path.basename(a.html)]
+    lines += ["", t["end"]]
+    return "\n".join(lines)
+
+
 def report(a, results, sens, sources, ins):
     t = TXT[LANG]
     V = lambda v: t["RENT"] if v == "KİRALA" else t["BUY"]
@@ -903,6 +946,7 @@ def main():
     p.add_argument("--lang", choices=["tr", "en"], default="tr", help="Rapor dili / report language")
     p.add_argument("--html", type=str, default=None, help="Ayrıca bu yola görsel HTML rapor yaz / also write a visual HTML report")
     p.add_argument("--json", action="store_true", help="Raporu değil makine okunur JSON çıktısını bas")
+    p.add_argument("--full", action="store_true", help="Kısa sohbet mesajı yerine uzun metin raporunu bas (yalnızca HTML gösterilemiyorsa)")
     a = p.parse_args()
     global LANG
     LANG = a.lang
@@ -936,11 +980,11 @@ def main():
                           "sensitivity_pr_cycle": [{"pr_cycle": c, **pack(r)} for c, r in sens]},
                          ensure_ascii=False, indent=2))
         return
-    print(report(a, results, sens, sources, ins))
+    print(report(a, results, sens, sources, ins) if a.full else chat_message(a, results, ins))
     if a.html:
         with open(a.html, "w", encoding="utf-8") as fh:
             fh.write(html_report(a, results, sens, sources, ins))
-        print(f"\nHTML: {a.html}")
+        print(f"HTML: {a.html}", file=sys.stderr)
 
 
 if __name__ == "__main__":

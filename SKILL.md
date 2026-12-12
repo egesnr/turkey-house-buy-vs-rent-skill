@@ -9,6 +9,24 @@ This skill works in any agent that can read this file, search the web and run Py
 (standard library only). Your job is **research and inputs**; the script does **all math and
 all formatting**. Never compute the result yourself and never redesign the report.
 
+## 0. Output contract (applies on every platform, every run; overrides your usual style)
+
+The user must get the same output whether this runs in Claude, ChatGPT, Gemini or anywhere else.
+
+1. **While researching:** send no interim reports. At most one short status line.
+2. **If an input only the user can give is missing** (e.g. the listing link, their cash or income),
+   ask in **one** message with at most three short questions and nothing else. Do not explain the model.
+3. **Final reply = exactly two things, nothing more:**
+   - the script's standard output (`buy_vs_rent.py ...` without `--json`/`--full`), copied
+     **character for character**: no added headings, bullets, bold, tables, emojis, intro or outro
+     sentences, translations or rounding;
+   - the HTML report from `--html`, delivered as the platform allows (artifact/canvas/page if
+     available, otherwise attached file). Do not describe it.
+4. **Only if the HTML cannot be shown or attached at all**, add the output of the same command with
+   `--full` after the message, inside a code block, unchanged.
+5. No extra analysis, caveats, next steps or offers in that reply. If the user then asks something,
+   answer briefly (at most five sentences) using only numbers from the report or `--json`.
+
 ## 1. How the model thinks (read once)
 
 Everything is in today's TL (real terms). Each uncertain quantity reverts to a measured "normal"
@@ -176,21 +194,16 @@ dialog (a bottom sheet on phones). TR / EN switch built in. Pass the rent
 estimate's range and comparable count with `--rent-range LOW,HIGH --rent-n N` (for an ambiguous
 feature, the two readings' rents); without them the band and count are left out. Free text you pass
 (`--title`, `--source`, `--warning`) is shown as written, so write it in the user's language. `--lang en` prints the report in English (default `tr`); use the language the user writes in.
-`--warning "..."` adds a line to the report's warnings. `--json` prints machine-readable results instead
-of the report. If the script prints `HATA:`, fix the arguments and rerun. Never edit the script.
+`--warning "..."` adds a line to the report's warnings. By default the script prints the short chat
+message (section 0); `--full` prints the long text report instead (fallback only); `--json` prints
+machine-readable results. If the script prints `HATA:`, fix the arguments and rerun. Never edit the script.
 
 ## 4. Present (strict)
 
-1. **Visual report first.** Give the user `report.html` in the best way the platform allows: publish or
-   render it as a page/artifact if you can (e.g. a Claude artifact or ChatGPT canvas), otherwise attach the
-   file. Do not rebuild or restyle it.
-2. **Text report as well**, exactly as printed, inside a code block (it is the fallback when the HTML cannot
-   be shown and keeps the numbers visible in the chat). Do not reformat, translate, reorder, round or
-   summarise it into a different table.
-3. Below it, write **at most three sentences** in the report's language: the main driver of the result and
-   the single assumption most worth double-checking. No numbers that are not in the report.
-4. If the user has no target property or wants to explore, offer `ui/playground.html`.
-5. Never present the verdict as certain; the report already states it is scenario analysis.
+Follow section 0. In short: the reply is the script's printed message, verbatim, plus the HTML
+report. The printed message is short by design (verdict, four numbers, how the listing compares
+with similar homes, a pointer to the interactive report); everything else lives in the HTML.
+If the user has no target property or wants to explore, offer `ui/playground.html` in one line.
 
 ## 5. Model limits
 

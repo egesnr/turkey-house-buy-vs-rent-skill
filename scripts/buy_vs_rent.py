@@ -847,7 +847,9 @@ def _html_card(a, results, sens, sources, ins):
 CHART_JS = r"""<script>
 function bvInit(card){
  var cv=card.querySelector('canvas.bvchart');if(!cv||cv._init)return;cv._init=1;
- var D=JSON.parse(cv.getAttribute('data-c')),T=D.t,tr=D.lang==='tr',xs=D.xs,n=xs.length,S={n:D.main,x:D.hist,hover:null};
+ var D,T,tr,xs,n,S;
+ function load(){D=JSON.parse(cv.getAttribute('data-c'));T=D.t;tr=D.lang==='tr';xs=D.xs;n=xs.length;if(!S)S={n:D.main,x:D.hist,hover:null}}
+ load();
  function nf(x,d){return x.toLocaleString(tr?'tr-TR':'en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
  function pc(x,d){d=d===undefined?1:d;return tr?'%'+nf(x*100,d):nf(x*100,d)+'%'}
  function mm(x){return nf(Math.abs(x)/1e6,1)+'M'}
@@ -902,13 +904,13 @@ function bvInit(card){
  card.querySelectorAll('.seg button').forEach(function(bt){bt.onclick=function(){S.n=bt.getAttribute('data-n');
   card.querySelectorAll('.seg button').forEach(function(o){o.classList.toggle('on',o===bt)});draw()}});
  card.querySelectorAll('.pre button').forEach(function(bt){bt.onclick=function(){S.x=+bt.getAttribute('data-x');S.hover=null;draw()}});
- var dlg=card.querySelector('dialog');card.querySelector('.more').onclick=function(){dlg.showModal()};
+ var dlg=card.querySelector('dialog');if(dlg){card.querySelector('.more').onclick=function(){dlg.showModal()};
  dlg.querySelector('.x').onclick=function(){dlg.close()};
  dlg.addEventListener('click',function(e){if(e.target===dlg)dlg.close()});
  dlg.querySelectorAll('.tabs button').forEach(function(bt){bt.onclick=function(){var p=bt.getAttribute('data-p');
   dlg.querySelectorAll('.tabs button').forEach(function(o){o.classList.toggle('on',o===bt)});
-  dlg.querySelectorAll('.pane').forEach(function(o){o.classList.toggle('on',o.getAttribute('data-p')===p)})}});
- cv._draw=draw;draw()}
+  dlg.querySelectorAll('.pane').forEach(function(o){o.classList.toggle('on',o.getAttribute('data-p')===p)})}})}
+ cv._draw=draw;cv._update=function(){load();draw()};draw()}
 function drawAll(){document.querySelectorAll('.lv').forEach(function(c){if(c.offsetParent!==null){bvInit(c);var cv=c.querySelector('canvas.bvchart');if(cv&&cv._draw)cv._draw()}})}
 </script>"""
 

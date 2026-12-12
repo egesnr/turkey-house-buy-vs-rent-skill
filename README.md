@@ -1,46 +1,20 @@
 # 🏠 Turkey House Buy vs. Rent — AI Skill (v3.1)
 
-An AI agent skill plus a deterministic Python engine that compares **buying a specific home in Türkiye**
-with **renting it and investing the difference** over ~10 years. It works with any agent that can read
-`SKILL.md`, search the web and run Python 3 (standard library only): Claude, ChatGPT/Codex, Gemini and others.
-
-Send a listing from any Turkish city. The agent collects nearby rental and sale listings plus the mortgage
-rate, inflation and real exchange rate; the bundled scripts estimate **what the home rents for and what it is
-worth next to similar homes**, run the model, and print the reply. The script does **all math and all
-formatting**, so the answer is the same short verdict plus an interactive report whichever model runs it.
+**Should you buy this home in Türkiye, or rent it and invest the difference for 10 years?**
+Send the listing to your AI assistant; you get a short verdict and an interactive report.
+Works for any Turkish city, in Claude, ChatGPT, Gemini or any agent that can search the web and run Python 3.
 
 ---
 
-## 🎮 Interactive Playground
+## 🧭 How to use
 
-> 🚀 **Live demo:** [Open the playground](https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html), no installation needed.
-
-<p align="center">
-  <a href="https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html">
-    <img src="docs/playground_preview.png" alt="Playground preview" width="760" style="max-width: 100%; border-radius: 8px;">
-  </a>
-</p>
-
-The playground is a JavaScript port of the same engine, verified numerically against the Python script. It has a TR / EN language switch.
-
----
-
-## 🚀 Example
-
-```bash
-# 1) rent and value of the home from nearby listings (same method for both)
-python3 scripts/segment_ratio.py --sale sale.json --rent rent.json \
-  --target '{"price": 8000000, "rooms": "2+1", "net": 66, "age": 12, "floor": "3. Kat", "lat": 41.08, "lon": 29.00}'
-
-# 2) the model (flags printed by step 1, plus market inputs)
-python3 scripts/buy_vs_rent.py \
-  --price 8000000 --rent 40000 --rent-range 35000,45000 --rent-n 10 --pr-segment-now 15.5 \
-  --mortgage-monthly 0.0287 --infl-now 0.30 --infl-long 0.24 --down-pct 0.5 \
-  --title "Örnek daire, 2+1" --source mortgage="örnek girdi" --html report.html
-```
-
-The script prints the **whole chat reply** (example inputs, not a market view). The agent copies it
-verbatim and attaches the HTML report; nothing else:
+1. **Add the skill** to your assistant (see [Install](#-install-as-a-skill)).
+2. **Send a listing**: a link (Hepsiemlak, Emlakjet, sahibinden…) or its details, e.g.
+   *"Bu evi almalı mıyım, yoksa kiralayıp yatırım mı yapmalıyım? https://…"*
+   If something only you know is missing (e.g. your cash for the down payment), it asks once.
+3. **Read the answer**: the assistant collects nearby rental and sale listings, estimates what the home
+   rents for and what it is worth next to similar homes, runs the model and replies with exactly this
+   (same format on every platform), plus the report:
 
 ```text
 🏠 Örnek daire, 2+1
@@ -58,15 +32,50 @@ KARAR: KİRALA (4/4 faiz senaryosunda)
 Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.
 ```
 
-`report.html` is a mobile-first interactive page: the verdict with four key numbers, a chart of
-buyer − renter after 10 years against the S&P return (switch how fast rates normalize, tap S&P 3% / 7% / 9%,
-drag to read any point; the band is the rent range), and assumptions, sources, the scenario table and
-sensitivity in a details sheet. TR / EN switch built in.
+## 📊 The report
 
-<p align="center"><img src="docs/report_preview.png" alt="HTML report preview" width="760" style="max-width: 100%; border-radius: 8px;"></p>
+<p align="center"><img src="docs/report_preview.png" alt="Report: verdict and chart" width="760" style="max-width: 100%; border-radius: 8px;"></p>
 
-`--full` prints the long text report (only for platforms that cannot show the HTML), `--lang en` English,
-`--json` machine-readable results.
+- **Top:** the verdict and four numbers: the gap after 10 years, the S&P return at which renting and buying
+  tie, the most you should pay, and the home's rent (with how many listings it comes from).
+- **Chart:** buyer − renter after 10 years for every S&P return from 2% to 10%. Switch how fast rates
+  normalize (2 / 5 / 8 years / never), tap S&P 3% / 7% / 9%, or drag across the chart to read any point.
+  The shaded band is the rent range.
+- **Details** (a sheet on phones): assumptions with sources, all rate scenarios, sensitivity, warnings.
+- Mobile-first, TR / EN switch.
+
+## 🎮 Playground
+
+> 🚀 **[Open the playground](https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html)**: no installation; move the sliders and watch the verdict and chart change.
+
+<p align="center">
+  <a href="https://egesnr.github.io/turkey-house-buy-vs-rent-skill/ui/playground.html">
+    <img src="docs/playground_preview.png" alt="Playground" width="760" style="max-width: 100%; border-radius: 8px;">
+  </a>
+</p>
+
+Same engine as the Python script (checked numerically) and the same design as the report. For a real
+listing, use the skill: it measures rent and value from that area's listings.
+
+---
+
+## ⚙️ Run the scripts yourself
+
+```bash
+# 1) rent and value of the home from nearby listings (same method for both)
+python3 scripts/segment_ratio.py --sale sale.json --rent rent.json \
+  --target '{"price": 8000000, "rooms": "2+1", "net": 66, "age": 12, "floor": "3. Kat", "lat": 41.08, "lon": 29.00}'
+
+# 2) the model (step 1 prints the flags to pass on; add market inputs)
+python3 scripts/buy_vs_rent.py \
+  --price 8000000 --rent 40000 --rent-range 35000,45000 --rent-n 10 --pr-segment-now 15.5 \
+  --mortgage-monthly 0.0287 --infl-now 0.30 --infl-long 0.24 --down-pct 0.5 \
+  --title "Örnek daire, 2+1" --source mortgage="örnek girdi" --html report.html
+```
+
+The script prints the chat reply shown above. `--full` prints a long text report (only for platforms that
+cannot show HTML), `--lang en` English, `--json` machine-readable results.
+`python3 scripts/build_playground.py` rebuilds the playground from `ui/playground_template.html`.
 
 ---
 

@@ -91,30 +91,32 @@ the price/rent ratio to it:
 - **The listing's own premium** (its ratio ÷ segment ratio − 1) is shown in the report and is never
   earned back in any scenario: an overpriced listing loses that premium.
 
-How to measure the segment ratio:
-1. Collect **sale listings** of the same room count in the target's mahalle (and neighbours, nearest
-   first) with price, net/gross m², building age, floor and link; and **rental listings** for
-   `rent_estimate.py` as in 2.1. Same platforms, same date. Wait a few seconds between pages; never
-   hammer a site, and if one blocks access, stop using it.
-2. Run `python3 scripts/segment_ratio.py --sale sale.json --rent rent.json --neighbors "A,B"
-   --target '{"price": 7750000, "mahalle": "...", "rooms": "2+1", "net": 66, ...}'`.
-   It gives every sale comparable its own rent with the rent method (so a kot flat is compared with
-   kot rents), takes the median ratio (dropping comps >30% away; neighbours are added until 10 comps),
-   excludes the listing itself, and prints the ratio, the listing's premium and the source line.
-3. Pass `--pr-segment-now` and `--source pr_segment="..."`. Use the same `--rent` that the target's
-   ratio was computed with, so the listing premium in the report is consistent.
-4. Comparables are matched on room count, size and building-age group (new buildings sell at
-   higher multiples of their rent). A neighbour is used only if its rents were collected too, so
-   collect rentals in every neighbour you collect sales in. If the script used fewer than 5 homes,
-   collect more pages or neighbours; if it still has fewer, add a `--warning` with the count.
-5. A large premium or discount can be real mispricing or quality the listing data does not show
-   (renovation, view, a defect). Look at the listing's description and photos and say which it seems
-   to be; the model treats it as mispricing.
+How to measure the segment ratio (one script gives the rent, the value and the ratio):
+1. Collect **rental and sale listings** of the target's room count around the target, with price,
+   net/gross m², building age, floor, coordinates (lat, lon) and link. Same platforms, same date.
+   Wait a few seconds between pages; never hammer a site, and if one blocks access, stop using it.
+2. Run `python3 scripts/segment_ratio.py --sale sale.json --rent rent.json --target '{"price":
+   7750000, "mahalle": "...", "rooms": "2+1", "net": 66, "age": 13, "floor": "Ara Kat",
+   "parking": true, "lat": 41.0879, "lon": 29.0028, "url": "..."}'`.
+   With coordinates it takes the **nearest** 10 rentals and the nearest 10 sales (not the mahalle
+   boundary), moves each to the target feature by feature (age, floor, elevator, parking, size;
+   each difference measured from nearby listings that differ only in it, blended with a measured
+   default when pairs are few), and takes the medians: **value** and **rent**. Segment ratio =
+   value ÷ yearly rent. Floor and age move prices more than rents; this is measured, not assumed.
+   The listing itself is excluded. It prints the exact flags to pass on (`--rent --rent-range
+   --rent-n --pr-segment-now --source pr_segment=...`).
+3. If the target's floor or another feature is ambiguous (e.g. kot at the entrance, 3rd-floor height
+   at the back), run both readings and pass the one the listing itself states; mention the other
+   reading's value in a `--warning`.
+4. The listing's premium (asking price ÷ value − 1) can be mispricing or quality the data does not
+   show (renovation, view, building). The script reports both readings: the main result treats it
+   as mispricing; the second line ("if the gap reflects quality we cannot measure") does not. If
+   they disagree, a warning asks the user to check the listing's description and photos.
 
 Where listings come from: any platform that shows price, m², rooms, age, floor and a link. On
 Hepsiemlak the list page `/{ilçe}-{mahalle}-satilik/daire-2-1` (and `-kiralik`) carries these
 fields in `window.__NUXT__` (price, sqm.netSqm, age, floor.name, district.name, detailUrl; title
-contains "eşyalı" when furnished), 24 per page with `?page=N`.
+contains "eşyalı" when furnished, mapLocation.lat/lon the coordinates), 24 per page with `?page=N`.
 
 The report shows the main scenario with the multiplier at its low / default / high values
 (`data/pr_cycle.json`); mention it if the verdict flips.

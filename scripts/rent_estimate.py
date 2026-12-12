@@ -19,9 +19,15 @@ Where it looks for those pairs, in order:
   A few pairs are noisy, so the measured difference is blended with a default
   in proportion to the number of pairs (n pairs vs 4 for the default): with 2
   pairs the local figure counts one third, with 12 pairs three quarters.
-  Defaults (from 205 Kağıthane listings): age 0-5 +5% / 16+ -15% (vs 6-15),
-  furnished +20%, parking/site +10%, elevator +5%, kot -15%, bahçe -10%,
-  giriş/çatı -5%. With no pairs at all the default is used and flagged.
+  Defaults (2+1 listings in five areas, size and area effects separated):
+  age 0-5 +11% / 16+ -25% (vs 6-15), furnished +25%, kot -18%, bahçe -10%,
+  giriş -9%, çatı -5%, parking/site +10%, elevator +5%. With no pairs at all
+  the default is used and flagged.
+Where listings carry coordinates (lat, lon), comparables are the nearest
+listings of the same room count (10), and feature differences are measured
+among the nearest 30 / 100 / all, instead of mahalle boundaries.
+The same method prices a home from sale listings (val="price"; size
+exponent 0.77, its own defaults) — see segment_ratio.py.
 Unknown fields of a comparable (e.g. a list page that does not show the
 elevator) take the most common known value in its mahalle.
 Size is always adjusted with rent ∝ (net m²)^0.5.
@@ -41,21 +47,36 @@ Input  --comps FILE   JSON list: rent, mahalle, rooms, net (or gross), age,
 """
 import argparse
 import json
+import math
 import re
 import statistics as st
 
 FEATURES = ["age", "furnished", "elevator", "parking", "floor"]
 LABEL = {"age": "bina yaşı", "furnished": "eşya", "elevator": "asansör",
          "parking": "otopark/site", "floor": "kat"}
-DEFAULT = {"age": {"new": 1.05, "mid": 1.00, "old": 0.85},
-           "furnished": {True: 1.20, False: 1.00},
+# Varsayılan farklar (yakında eşleşme yoksa ya da azsa kullanılır): 2+1 ilanlarda, büyüklük ve bölge
+# etkisi ayrılarak ölçüldü — 324 kiralık / 335 satılık ilan, Kağıthane, Şişli, Ankara Çankaya,
+# İzmir Karşıyaka, Kayseri Talas, Hepsiemlak, Aralık 2026. Asansör/otopark liste sayfasında
+# görünmediği için ölçülemedi; onlarınki önceki tahmin.
+DEFAULT = {"age": {"new": 1.11, "mid": 1.00, "old": 0.75},
+           "furnished": {True: 1.25, False: 1.00},
            "elevator": {True: 1.05, False: 1.00},
            "parking": {True: 1.10, False: 1.00},
-           "floor": {"ara": 1.00, "kot": 0.85, "bahce": 0.90, "giris": 0.95, "cati": 0.95}}
+           "floor": {"ara": 1.00, "kot": 0.82, "bahce": 0.90, "giris": 0.91, "cati": 0.95}}
+DEFAULT_PRICE = {"age": {"new": 1.17, "mid": 1.00, "old": 0.77},
+                 "furnished": {True: 1.00, False: 1.00},
+                 "elevator": {True: 1.05, False: 1.00},
+                 "parking": {True: 1.10, False: 1.00},
+                 "floor": {"ara": 1.00, "kot": 0.80, "bahce": 0.95, "giris": 0.85, "cati": 0.95}}
 VAL_TR = {"new": "0–5 yaş", "mid": "6–15 yaş", "old": "16+ yaş", True: "var", False: "yok",
           "ara": "ara kat", "kot": "kot", "bahce": "bahçe katı", "giris": "giriş", "cati": "çatı"}
 SIZE_EXP, MIN_SAME, MIN_LOC, OUTLIER, MIN_PAIRS, PRIOR_N = 0.5, 5, 3, 0.30, 2, 4
 CAP = (0.70, 1.50)
+NEAR = (30, 100)          # özellik farkı ölçülürken bakılan en yakın ilan sayıları (konum varsa)
+# Aynı yöntem satış fiyatı için de kullanılır (segment_ratio.py). Kira ile fiyatı farklı oranda
+# etkileyen özellikler (kat, bina yaşı) böylece kendi farklarıyla ölçülür.
+VALUE = {"rent": {"min": 3000, "size_exp": SIZE_EXP, "default": DEFAULT},       # kira ∝ m²^0,50 (ölçülen 0,496)
+         "price": {"min": 100000, "size_exp": 0.77, "default": DEFAULT_PRICE}}   # fiyat ∝ m²^0,77 (ölçülen)
 
 
 # ---------- parsing ----------
@@ -106,41 +127,58 @@ def floor_type(x):
     return "ara"
 
 
-def norm(r):
+def norm(r, val="rent"):
     net = num(r.get("net")) or ((num(r.get("gross")) or 0) * 0.85) or None
     park = tri(r.get("parking"))
     site = tri(r.get("site"))
     if park is None and site:
         park = True
-    return {"rent": num(r.get("rent")), "mahalle": (r.get("mahalle") or "").strip(),
+    return {"rent": num(r.get(val)), "mahalle": (r.get("mahalle") or "").strip(),
+            "lat": num(r.get("lat")), "lon": num(r.get("lon")),
             "rooms": str(r.get("rooms") or "").replace(" ", ""), "net": net,
             "age": age_group(r.get("age")), "furnished": tri(r.get("furnished")),
             "elevator": tri(r.get("elevator")), "parking": park,
             "floor": floor_type(r.get("floor")), "url": r.get("url", ""), "id": r.get("id", "")}
 
 
-def dedupe(rows):
+def dedupe(rows, val="rent"):
     seen, out = set(), []
     for r in rows:
         k = (r["mahalle"], round(r["rent"] or 0), round(r["net"] or 0))
-        if r["rent"] and r["net"] and r["rent"] > 3000 and k not in seen:
+        if r["rent"] and r["net"] and r["rent"] > VALUE[val]["min"] and k not in seen:
             seen.add(k)
             out.append(r)
     return out
 
 
-def size_norm(r):
-    return r["rent"] / r["net"] ** SIZE_EXP
+def dist_m(a, b):
+    """İki ilan arası kuş uçuşu mesafe (metre); konum yoksa None."""
+    if None in (a.get("lat"), a.get("lon"), b.get("lat"), b.get("lon")):
+        return None
+    k = math.pi / 180
+    x = (b["lon"] - a["lon"]) * k * math.cos((a["lat"] + b["lat"]) / 2 * k)
+    y = (b["lat"] - a["lat"]) * k
+    return 6371000 * math.hypot(x, y)
+
+
+def size_norm(r, exp=SIZE_EXP):
+    return r["rent"] / r["net"] ** exp
 
 
 # ---------- local feature premiums ----------
 class Premiums:
-    def __init__(self, rows, target, neighbors):
+    def __init__(self, rows, target, neighbors, default=DEFAULT, exp=SIZE_EXP):
+        self.default, self.exp = default, exp
         m = target["mahalle"]
-        self.levels = [("aynı mahalle", [r for r in rows if r["mahalle"] == m]),
-                       ("mahalle + yan mahalleler",
-                        [r for r in rows if r["mahalle"] in [m] + neighbors]),
-                       ("tüm veri", rows)]
+        near = sorted((d, i) for i, r in enumerate(rows) if (d := dist_m(target, r)) is not None)
+        if near:
+            self.levels = [("en yakın %d ilan" % len(near[:k]), [rows[i] for _, i in near[:k]]) for k in NEAR]
+            self.levels.append(("tüm veri", rows))
+        else:
+            self.levels = [("aynı mahalle", [r for r in rows if r["mahalle"] == m]),
+                           ("mahalle + yan mahalleler",
+                            [r for r in rows if r["mahalle"] in [m] + neighbors]),
+                           ("tüm veri", rows)]
         self.cache = {}
 
     def _ratio(self, pool, f, a, b, strict):
@@ -149,7 +187,7 @@ class Premiums:
         for r in pool:
             if r[f] not in (a, b) or any(r[g] is None for g in others):
                 continue
-            groups.setdefault(tuple(r[g] for g in others), {a: [], b: []})[r[f]].append(size_norm(r))
+            groups.setdefault(tuple(r[g] for g in others), {a: [], b: []})[r[f]].append(size_norm(r, self.exp))
         ratios, pairs = [], 0
         for g in groups.values():
             if g[a] and g[b]:
@@ -174,10 +212,9 @@ class Premiums:
                         break
                 if found:
                     break
-            d = DEFAULT[f][b] / DEFAULT[f][a]
+            d = self.default[f][b] / self.default[f][a]
             if found:
                 n = int(found[1].split(", ")[1].split()[0])
-                import math
                 k = math.exp((n * math.log(found[0]) + PRIOR_N * math.log(d)) / (n + PRIOR_N))
                 found = (k, found[1] + "; yerel %+.0f%%, varsayılan %+.0f%%" % (
                     (found[0] - 1) * 100, (d - 1) * 100))
@@ -188,7 +225,7 @@ class Premiums:
 
 
 def move(c, t, P):
-    mult, steps = (t["net"] / c["net"]) ** SIZE_EXP, []
+    mult, steps = (t["net"] / c["net"]) ** P.exp, []
     for f in FEATURES:
         if c[f] is None or t[f] is None or c[f] == t[f]:
             continue
@@ -219,10 +256,27 @@ def fill_unknown(rows):
     return filled
 
 
-def estimate(rows, t, neighbors):
-    rows = dedupe(rows)
+def estimate(rows, t, neighbors, val="rent"):
+    rows = dedupe(rows, val)
     fill_unknown(rows)
-    P = Premiums(rows, t, neighbors)
+    V = VALUE[val]
+    P = Premiums(rows, t, neighbors, V["default"], V["size_exp"])
+    near = sorted((dist_m(t, r), i) for i, r in enumerate(rows)
+                  if r["rooms"] == t["rooms"] and dist_m(t, r) is not None)
+    if near:
+        # konum biliniyorsa mahalle sınırına değil mesafeye bakılır: en yakın 2×MIN_SAME ilan
+        picked = near[:2 * MIN_SAME]
+        used = []
+        for d, i in picked:
+            adj, steps = move(rows[i], t, P)
+            used.append([rows[i], adj, steps, 1.0])
+        med = st.median(u[1] for u in used)
+        for u in used:
+            u.append(abs(u[1] / med - 1) <= OUTLIER)
+        kept = [u for u in used if u[4]]
+        far = picked[-1][0]
+        rule = "en yakın %d ilan (%s içinde)" % (len(picked), ("%.0f m" % far) if far < 1000 else ("%.1f km" % (far / 1000)))
+        return st.median(u[1] for u in kept), rule, used, kept, [], P
     same = [r for r in rows if r["mahalle"] == t["mahalle"] and r["rooms"] == t["rooms"]]
     used = []
     for r in same:

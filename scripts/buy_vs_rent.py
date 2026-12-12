@@ -361,6 +361,8 @@ TXT = {
         "sec_warn": "UYARILAR", "w_flip": lambda f: f"Karar normalleşme hızına göre değişiyor ({f}).",
         "w_pr": "Karar, faiz düşünce evin ne kadar değerleneceği varsayımına duyarlı (oran ×{lo}–×{hi}).",
         "w_bud": "Bazı yıllarda bütçe giderleri karşılamıyor; aradaki fark portföyden karşılandı.",
+        "w_alt": lambda v: f"Karar, ilanın benzerlerinden neden farklı fiyatlandığına bağlı: fark ilan verisinde görünmeyen bir kaliteden (tadilat, manzara, bina) geliyorsa sonuç {v}. İlan açıklamasına ve fotoğraflarına bakın.",
+        "alt": lambda v, g: f"Fark ölçemediğimiz bir kaliteden geliyorsa: {v} ({g})",
         "w_tax": "5 yıldan önce satış: değer artış kazancı vergisi uygulandı (basitleştirilmiş, tek oran).",
         "w_src": "Hiçbir girdi için kaynak verilmedi; sonuç doğrulanmamış varsayımlara dayanıyor.", "w_none": "Yok.",
         "end": "Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.",
@@ -404,6 +406,8 @@ TXT = {
         "sec_warn": "WARNINGS", "w_flip": lambda f: f"The verdict changes with normalization speed ({f}).",
         "w_pr": "The verdict depends on how much homes gain when rates fall (ratio ×{lo}–×{hi}).",
         "w_bud": "In some years the budget does not cover costs; the shortfall was drawn from the portfolio.",
+        "w_alt": lambda v: f"The verdict depends on why the listing is priced differently from similar homes: if the gap reflects quality the listing data does not show (renovation, view, building), the result is {v}. Check the description and photos.",
+        "alt": lambda v, g: f"If the gap reflects quality we cannot measure: {v} ({g})",
         "w_tax": "Sale within 5 years: capital gains tax applied (simplified, single rate).",
         "w_src": "No sources were given for any input; the result rests on unverified assumptions.", "w_none": "None.",
         "end": "Scenario analysis; not a forecast or personal investment advice.",
@@ -423,6 +427,9 @@ def warnings_list(a, results, sens, sources):
         warns.append(t["w_flip"](", ".join(f"{scen_label(r['n'])}: {_V(r['verdict'])}" for r in results)))
     if len({r["verdict"] for _, r in sens}) > 1:
         warns.append(t["w_pr"].format(lo=num(CYCLE["low"], 2), hi=num(CYCLE["high"], 2)))
+    main = next(r for r in results if r["n"] == MAIN_SCENARIO)
+    if getattr(a, "alt", None) and a.alt["verdict"] != main["verdict"]:
+        warns.append(t["w_alt"](_V(a.alt["verdict"])))
     if any(r["res"]["budget_short"] for r in results):
         warns.append(t["w_bud"])
     if a.hold < 5:
@@ -469,6 +476,10 @@ def assumption_rows(a, sources):
     return rows
 
 
+def _lc1(x):
+    return x[:1].lower() + x[1:]
+
+
 def chat_message(a, results, ins):
     """Sohbete yazılacak mesajın TAMAMI. Ajan bunu olduğu gibi kopyalar; başka metin eklemez.
     Markdown kullanmaz, böylece her platformda aynı görünür."""
@@ -488,12 +499,12 @@ def chat_message(a, results, ins):
     rlo, rhi = a.rent_range or (None, None)
     k_ = lambda x: tl(round(x, -2)).replace(" TL", "")
     tr = LANG == "tr"
-    gap = (h["ro_b"] if d >= 0 else h["ro_r"]).format(d=mn(abs(d)) + " TL")
+    gap = h["even"] if main["margin"] < 0.01 else (h["ro_b"] if d >= 0 else h["ro_r"]).format(d=mn(abs(d)) + " TL")
     rent_x = ", ".join(x for x in ((f"{a.rent_n} emsal" if tr else f"{a.rent_n} comparables") if a.rent_n else "",
                                    f"{k_(rlo)}–{k_(rhi)}" if rlo else "") if x)
     lines = [
         f"🏠 {a.title}" if a.title else f"🏠 {h['h']}",
-        f"{'KARAR' if tr else 'VERDICT'}: {v} ({h['vsub'](k, n)})",
+        f"{'KARAR' if tr else 'VERDICT'}: {v} ({h['tie_sub'] if main['margin'] < 0.01 else h['vsub'](k, n)})",
         "",
         f"• {h['s_gap']}: {gap} (S&P {pct(a.stock_usd_real, 0)}, {h['today']})",
         f"• {h['s_be']}: " + (t["out"] if sat else pct(hz)) +
@@ -504,6 +515,10 @@ def chat_message(a, results, ins):
         f"• {h['s_rent']}: {h['rent_v'](tl(round(a.rent, -2)))}" + (f" ({rent_x})" if rent_x else ""),
         f"• {h['flag'](pct(abs(prem), 0), status)}",
     ]
+    if getattr(a, "alt", None):
+        ad = a.alt["res"]["buyer"] - a.alt["res"]["renter"]
+        lines.append("  " + t["alt"](t["TIE"] if a.alt["margin"] < 0.01 else _V(a.alt["verdict"]),
+                                     _lc1((h["ro_b"] if ad >= 0 else h["ro_r"]).format(d=mn(abs(ad)) + " TL"))))
     if a.html:
         lines += ["", ("📊 Etkileşimli rapor (grafik, senaryolar, varsayımlar ve kaynaklar): "
                        if tr else "📊 Interactive report (chart, scenarios, assumptions and sources): ") + os.path.basename(a.html)]
@@ -617,6 +632,7 @@ h1{margin:0;font-size:20px;line-height:1.3}.sub{color:var(--muted);margin:2px 0 
 .stat i{display:block;font-style:normal;font-size:12px;color:#475467;margin-top:2px;line-height:1.35}
 .stat b.pos{color:var(--g)}.stat b.neg{color:var(--r)}
 .flag{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.alt{display:inline-block;margin:6px 0 0 8px;font-size:12px;color:#475467}
 .flag.bad{background:var(--rbg);color:var(--r)}.flag.good{background:var(--gbg);color:var(--g)}.flag.ok{background:#f2f4f7;color:#344054}
 .ch{padding:16px 16px 10px}
 .chh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -675,7 +691,7 @@ table.ft .m{background:#f5f8ff}table.ft tr.sub td{font-size:12.5px;color:var(--m
 HTXT = {
     "tr": {"page": "Ev Al vs Kirada Kal — Rapor", "h": "Ev almak mı, kirada kalıp yatırım mı?",
            "sub": "10 yıl · tüm tutarlar bugünün TL'siyle", "today": "bugünün TL'siyle",
-           "vsub": lambda k, n: f"{k}/{n} faiz senaryosunda",
+           "vsub": lambda k, n: f"{k}/{n} faiz senaryosunda", "tie_sub": "ana senaryoda fark %1'in altında", "even": "Neredeyse eşit",
            "s_gap": "10 yıl sonra fark", "s_gap_i": lambda x: f"S&P yılda {x} (tarihsel) · faiz 5 yılda normalleşir",
            "s_be": "Başa baş S&P getirisi", "s_be_i": "S&P bunun üstünde getirirse kiralamak, altında almak kazanır",
            "s_fair": "Almak için makul fiyat", "s_rent": "Bu evin kirası",
@@ -694,7 +710,7 @@ HTXT = {
            "col": "Normale dönüş", "hz": "Başa baş S&P"},
     "en": {"page": "Buy vs Rent in Türkiye — Report", "h": "Buy a home or rent and invest?",
            "sub": "10 years · all amounts in today's TL", "today": "in today's TL",
-           "vsub": lambda k, n: f"in {k} of {n} rate scenarios",
+           "vsub": lambda k, n: f"in {k} of {n} rate scenarios", "tie_sub": "gap under 1% in the main scenario", "even": "Practically even",
            "s_gap": "Gap after 10 years", "s_gap_i": lambda x: f"S&P {x} a year (historical) · rates normalize in 5 years",
            "s_be": "Break-even S&P return", "s_be_i": "Above it renting wins, below it buying wins",
            "s_fair": "Sensible price to buy", "s_rent": "This home's rent",
@@ -735,7 +751,8 @@ def _html_card(a, results, sens, sources, ins):
     k_ = lambda v: tl(round(v, -2)).replace(" TL", "") if v else None
 
     stats = [
-        (h["s_gap"], (h["ro_b"] if d >= 0 else h["ro_r"]).format(d=mn(abs(d))), "pos" if d >= 0 else "neg",
+        (h["s_gap"], h["even"] if main["margin"] < 0.01 else (h["ro_b"] if d >= 0 else h["ro_r"]).format(d=mn(abs(d))),
+         "" if main["margin"] < 0.01 else "pos" if d >= 0 else "neg",
          h["s_gap_i"](pct(a.stock_usd_real, 0))),
         (h["s_be"], (t["out"] if sat else pct(hz)), "", h["s_be_i"] + f" ({h['hist']} ~{pct(a.benchmark, 0)})"),
         (h["s_fair"], h["fair_v"](mn(bp)) if bp else t["na"], "",
@@ -802,12 +819,17 @@ def _html_card(a, results, sens, sources, ins):
     tabs = "".join(f"<button data-p='{i}' class='{'on' if i == 0 else ''}'>{E(x)}</button>" for i, x in enumerate(h["tabs"]))
     panes_html = "".join(f"<div class='pane{' on' if i == 0 else ''}' data-p='{i}'>{x}</div>" for i, x in enumerate(panes))
     title = E(a.title) if a.title else ""
+    alt_html = ""
+    if getattr(a, "alt", None):
+        ad = a.alt["res"]["buyer"] - a.alt["res"]["renter"]
+        alt_html = "<span class='alt'>" + E(t["alt"](t["TIE"] if a.alt["margin"] < 0.01 else _V(a.alt["verdict"]),
+                                                     _lc1((h["ro_b"] if ad >= 0 else h["ro_r"]).format(d=mn(abs(ad)))))) + "</span>"
 
     return f"""<div class="card lv" data-lang="{LANG}" data-title="{E(h['page'])}">
 <div class="top"><div><h1>{title or E(h['h'])}</h1><p class="sub">{E(h['h']) + ' · ' if title else ''}{E(h['sub'])}</p></div>
 <div class="lang"><button data-set="tr">TR</button><button data-set="en">EN</button></div></div>
-<div class="box hero"><div class="badge {vcls}"><b>{E(vtxt)}</b><small>{E(h['vsub'](k, n))}</small></div>
- <div><div class="stats">{stats_html}</div><span class="flag {flag_cls}">{E(h['flag'](pct(abs(prem), 0), status))}</span></div></div>
+<div class="box hero"><div class="badge {vcls}"><b>{E(vtxt)}</b><small>{E(h['tie_sub'] if main['margin'] < 0.01 else h['vsub'](k, n))}</small></div>
+ <div><div class="stats">{stats_html}</div><span class="flag {flag_cls}">{E(h['flag'](pct(abs(prem), 0), status))}</span>{alt_html}</div></div>
 <div class="box"><div class="ch">
  <div class="chh"><h2>{E(h['chart'])}</h2><div class="seg">{E(h['seg'])}<div>{seg}</div></div></div>
  <div class="ro"><span class="sp"></span><span class="res"></span></div><div class="ro2"></div>
@@ -963,6 +985,13 @@ def main():
     cycles = sorted({CYCLE["low"], a.pr_cycle, CYCLE["high"]})
     sens = [(c, run_scenario(a, MAIN_SCENARIO, c)) for c in cycles]
     ins = insights(a)
+    # İkinci okuma: ilanın benzerlerinden farkı ölçülemeyen bir kaliteden geliyorsa (ceza yok)
+    pr_now, prem_, _ = premium(a, TXT[LANG])
+    a.alt = None
+    if abs(prem_) > 0.03:
+        b = copy.copy(a)
+        b.pr_segment_now = pr_now
+        a.alt = run_scenario(b, MAIN_SCENARIO, a.pr_cycle)
 
     if a.json:
         def pack(r):

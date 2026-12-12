@@ -1,124 +1,66 @@
 #!/usr/bin/env python3
-"""Segment price/rent ratio: what similar homes sell for, in years of their own rent.
+"""What the home is worth next to similar homes, and its rent — both from listings, same method.
 
-Works the same in every city: it only needs sale listings and rental listings
-from the target's mahalle (and its neighbours).
+The rent comes from rental listings with rent_estimate.py. The value comes from sale listings
+with the very same method: the nearest similar sale listings (same room count) are moved to
+the target feature by feature (building age, floor, elevator, parking, size), each difference
+measured from nearby listings that differ only in that feature, blended with a measured
+default when the pairs are few. Floor and building age move prices more than rents, and this
+is measured, not assumed.
 
-  1. Sale comparables: same mahalle, room count and building-age group (0–5 /
-     6–15 / 16+: new buildings sell at higher multiples of their rent), net m²
-     within 0.7–1.4× of the target; fewer than 10 -> neighbouring mahalleler
-     (--neighbors) are added, nearest first (the ratio varies less by location
-     than the price); fewer than 3 even then -> all age groups, flagged.
-     A neighbour counts only if it has rental listings too (>= 3): its sale
-     prices are divided by its own rents, never by another mahalle's.
-  2. Each sale comparable gets its own rent from the rental listings with
-     rent_estimate.py (same method, same locally measured factors), so a kot
-     flat is compared with kot rents and a new building with new-building rents.
-  3. ratio = price / (12 × rent) per comparable; median; comparables more than
-     30% from it are dropped; median again = segment ratio.
-  4. The target's own ratio vs the segment ratio = how much more (or less) this
-     listing asks than similar homes. buy_vs_rent.py takes the segment ratio as
-     --pr-segment-now; the listing's excess is never "earned back" in the model.
+  segment ratio   = estimated value / (12 × estimated rent)   -> buy_vs_rent.py --pr-segment-now
+  listing premium = asking price / estimated value − 1        (reported; the model prices the
+                    future home from the segment ratio, so the premium is not earned back)
 
-Input  --sale FILE    JSON list of sale listings: price, mahalle, rooms, net
-                      (or gross), age, furnished, elevator, parking, floor, url.
+Where listings carry coordinates, the nearest listings are used whatever the mahalle; without
+them, the mahalle and its neighbours (--neighbors) as in rent_estimate.py.
+The listing itself is never its own comparable.
+
+Input  --sale FILE    sale listings: price, mahalle, rooms, net (or gross), age, floor, lat, lon,
+                      elevator, parking, url (unknown fields left out).
        --rent FILE    rental listings, as for rent_estimate.py.
        --target JSON  the home with its price (same fields); or @file.
-       --neighbors    comma-separated neighbouring mahalleler, nearest first.
+       --neighbors    neighbouring mahalleler, nearest first (used only without coordinates).
 """
 import argparse
 import copy
 import json
 import os
-import statistics as st
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rent_estimate as re_  # noqa: E402
 
-TARGET_N, OUTLIER, SIZE_BAND = 10, 0.30, (0.7, 1.4)
-MIN_SEG = re_.MIN_LOC   # en az bu kadar ilanla bir grubun oranı ölçülür (kira yöntemindeki konum ölçümüyle aynı eşik)   # oran konuma fiyattan az duyarlı: 10 eve kadar yan mahalle eklenir
 DEFAULTS = (("age", "mid"), ("furnished", False), ("elevator", False), ("parking", False), ("floor", "ara"))
 
 
 def as_target(r):
     t = dict(r)
-    t["furnished"] = False          # a sale's furniture is not part of the home's rent
+    t["furnished"] = False          # furniture sold with a home is not part of its value or rent
+    notes = []
     for f, d in DEFAULTS:
         if t[f] is None:
             t[f] = d
-    return t
+            if f != "furnished":
+                notes.append("hedefin %s bilgisi yok, '%s' varsayıldı" % (re_.LABEL[f], re_.VAL_TR[d]))
+    return t, notes
 
 
-def rent_of(rent_rows, t, neighbors):
-    try:
-        est = re_.estimate(copy.deepcopy(rent_rows), t, neighbors)
-    except SystemExit:
-        return None, 0
-    return est[0], len(est[3])
-
-
-def segment(sale, rent_rows, t, neighbors):
-    """Sale comps like the target: same rooms, similar size and the same building-age group
-    (new buildings sell at higher multiples of their rent than old ones); widened to
-    neighbours, and to all ages only if fewer than MIN_SEG remain."""
-    def pick(mahs, same_age):
-        rows = [r for r in sale if r["mahalle"] in mahs and r["rooms"] == t["rooms"]
-                and (not same_age or r["age"] == t["age"])]
-        sized = [r for r in rows if SIZE_BAND[0] <= r["net"] / t["net"] <= SIZE_BAND[1]]
-        return sized if len(sized) >= len(rows) / 2 else rows
-
-    # a neighbour's sales are usable only where its rents are known too: price and rent must
-    # come from the same place, or the ratio mixes one mahalle's prices with another's rents
-    n_rent = {}
-    for r in rent_rows:
-        n_rent[r["mahalle"]] = n_rent.get(r["mahalle"], 0) + 1
-    usable = [nb for nb in neighbors if n_rent.get(nb, 0) >= re_.MIN_LOC]
-    skipped = [nb for nb in neighbors if nb not in usable]
-    for same_age in (True, False):
-        mahs = [t["mahalle"]]
-        pool = pick(mahs, same_age)
-        for nb in usable:
-            if len(pool) >= TARGET_N:
-                break
-            mahs.append(nb)
-            pool = pick(mahs, same_age)
-        if len(pool) >= MIN_SEG:
-            break
-    n_same = len([r for r in pool if r["mahalle"] == t["mahalle"]])
-    rule = "aynı mahallede %d satılık ilan" % n_same
-    if len(mahs) > 1:
-        rule += " (<%d): yan mahalleler eklendi (%s)" % (TARGET_N, ", ".join(mahs[1:]))
-    rule += ", aynı bina yaşı grubu (%s)" % re_.VAL_TR[t["age"]] if same_age else \
-        ", aynı yaş grubunda yeterli ilan yok: tüm yaşlar"
-    if skipped:
-        rule += "; kiralık ilanı olmayan yan mahalleler kullanılmadı (%s)" % ", ".join(skipped)
-    used = []
-    for r in pool:
-        nbs = [m for m in [t["mahalle"]] + neighbors if m != r["mahalle"]]
-        rent, n = rent_of(rent_rows, as_target(r), nbs)
-        if rent:
-            used.append({"r": r, "rent": rent, "n_rent": n, "ratio": r["price"] / (12 * rent)})
-    if not used:
-        raise SystemExit("HATA: segment oranı için satılık ilan bulunamadı (aynı oda sayısı, mahalle/yan mahalleler).")
-    med = st.median(u["ratio"] for u in used)
-    for u in used:
-        u["kept"] = abs(u["ratio"] / med - 1) <= OUTLIER
-    kept = [u for u in used if u["kept"]]
-    return st.median(u["ratio"] for u in kept), rule, used, kept
-
-
-def load_sale(path):
-    out, seen = [], set()
+def load(path, val):
+    rows = []
     for x in json.load(open(path, encoding="utf-8")):
-        r = re_.norm(x)
-        r["price"] = re_.num(x.get("price"))
-        k = (r["mahalle"], round(r["price"] or 0), round(r["net"] or 0))
-        if r["price"] and r["net"] and r["price"] > 100000 and k not in seen:
-            seen.add(k)
-            out.append(r)
-    re_.fill_unknown(out)
-    return out
+        r = re_.norm(x, val)
+        if val == "price":
+            r["furnished"] = False
+        rows.append(r)
+    return rows
+
+
+def is_self(r, t):
+    if t["url"] and r["url"] == t["url"]:
+        return True
+    d = re_.dist_m(r, t)
+    return r["rent"] == t["price"] and abs((r["net"] or 0) - t["net"]) <= 2 and (d is None or d < 150)
 
 
 def main():
@@ -129,51 +71,52 @@ def main():
     ap.add_argument("--neighbors", default="")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    rent_rows = [re_.norm(r) for r in json.load(open(a.rent, encoding="utf-8"))]
-    sale = load_sale(a.sale)
     tj = open(a.target[1:], encoding="utf-8").read() if a.target.startswith("@") else a.target
     raw = json.loads(tj)
     t = re_.norm(raw)
     t["price"] = re_.num(raw.get("price"))
     if not t["price"]:
         raise SystemExit("HATA: hedefin fiyatı (price) gerekli.")
+    t, notes = as_target(t)
     nbs = [n.strip() for n in a.neighbors.split(",") if n.strip()]
-    # the listing itself is not its own comparable
-    sale = [r for r in sale if not ((t["url"] and r["url"] == t["url"]) or
-                                    (r["mahalle"] == t["mahalle"] and r["price"] == t["price"]
-                                     and abs(r["net"] - t["net"]) <= 2))]
-    tt = as_target(t)
-    t_rent, t_n = rent_of(rent_rows, tt, nbs)
-    if not t_rent:
-        raise SystemExit("HATA: hedefin kirası hesaplanamadı (kiralık emsal yok).")
-    seg, rule, used, kept = segment(sale, rent_rows, tt, nbs)
-    t_ratio = t["price"] / (12 * t_rent)
-    prem = t_ratio / seg - 1
+    sale = [r for r in load(a.sale, "price") if not is_self(r, t)]
+    rent = load(a.rent, "rent")
+    r_est, r_rule, r_used, r_kept, _, r_P = re_.estimate(copy.deepcopy(rent), t, nbs, "rent")
+    p_est, p_rule, p_used, p_kept, _, p_P = re_.estimate(copy.deepcopy(sale), t, nbs, "price")
+    seg = p_est / (12 * r_est)
+    prem = t["price"] / p_est - 1
+    lo, hi = min(u[1] for u in r_kept), max(u[1] for u in r_kept)
     fmt = lambda v: f"{v:,.0f}".replace(",", ".")
-    src = ("Segment oranı (scripts/segment_ratio.py): %s; %d benzer satılık ev, her birinin kirası "
-           "kiralık emsallerden; medyan %.1f yıl." % (rule, len(kept), seg))
+    src = ("segment_ratio.py: değer %s TL (%s, %d satılık emsal), kira %s TL/ay (%s, %d kiralık emsal); "
+           "oran %.1f yıl." % (fmt(round(p_est, -4)), p_rule, len(p_kept), fmt(round(r_est, -2)), r_rule, len(r_kept), seg))
     if a.json:
-        print(json.dumps({"segment_ratio": round(seg, 2), "target_ratio": round(t_ratio, 2),
-                          "target_rent": round(t_rent, -2), "listing_premium": round(prem, 3),
-                          "rule": rule, "n_used": len(kept), "n_dropped": len(used) - len(kept),
-                          "source_text": src,
-                          "comps": [{"url": u["r"]["url"] or u["r"]["id"], "price": u["r"]["price"],
-                                     "net": u["r"]["net"], "mahalle": u["r"]["mahalle"],
-                                     "rent": round(u["rent"], -2), "ratio": round(u["ratio"], 2),
-                                     "kept": u["kept"]} for u in used]}, ensure_ascii=False, indent=1))
+        def comps(used):
+            return [{"url": u[0]["url"], "value": u[0]["rent"], "net": u[0]["net"], "mahalle": u[0]["mahalle"],
+                     "adjusted": round(u[1], -2), "kept": u[4]} for u in used]
+        print(json.dumps({"segment_ratio": round(seg, 2), "value": round(p_est, -4), "rent": round(r_est, -2),
+                          "rent_range": [round(lo, -2), round(hi, -2)], "rent_n": len(r_kept), "value_n": len(p_kept),
+                          "listing_premium": round(prem, 3), "notes": notes, "source_text": src,
+                          "sale_comps": comps(p_used), "rent_comps": comps(r_used)}, ensure_ascii=False, indent=1))
         return
-    word = "pahalı" if prem > 0.03 else "ucuz" if prem < -0.03 else "benzerleriyle aynı"
-    print("SEGMENT ORANI: %.1f yıl   (%s; %d ev, %d aykırı atıldı)" % (seg, rule, len(kept), len(used) - len(kept)))
-    print("BU İLAN: %s TL / (12 × %s TL kira) = %.1f yıl → %s" % (
-        fmt(t["price"]), fmt(round(t_rent, -2)), t_ratio,
-        word if abs(prem) <= 0.03 else "benzerlerinden %%%.0f %s" % (abs(prem) * 100, word)))
-    print("\n  %-12s %5s  %-10s %-8s %6s  %s" % ("fiyat", "m²", "kirası", "mahalle", "oran", "ilan"))
-    for u in sorted(used, key=lambda u: u["ratio"]):
-        r = u["r"]
-        print("  %-12s %5.0f  %-10s %-8s %6.1f  %s%s" % (fmt(r["price"]), r["net"], fmt(round(u["rent"], -2)),
-                                                    r["mahalle"][:8], u["ratio"], r["url"] or r["id"],
-                                                    "" if u["kept"] else "  (aykırı, atıldı)"))
-    print('\n--pr-segment-now %.2f --source "pr_segment=%s"' % (seg, src))
+    word = "pahalı" if prem > 0 else "ucuz"
+    print("DEĞER:  ~%s TL   (%s; %d emsal, %d aykırı atıldı)" % (fmt(round(p_est, -4)), p_rule, len(p_kept), len(p_used) - len(p_kept)))
+    print("KİRA:   ~%s TL/ay (%s; %d emsal, aralık %s–%s)" % (fmt(round(r_est, -2)), r_rule, len(r_kept), fmt(round(lo, -2)), fmt(round(hi, -2))))
+    print("İLAN:   %s TL → benzerlerine göre %s" % (fmt(t["price"]), "aynı" if abs(prem) <= 0.03 else "%%%.0f %s" % (abs(prem) * 100, word)))
+    print("ORAN:   %.1f yıl (değer / yıllık kira)" % seg)
+    for n in notes:
+        print("  not: " + n)
+    for title, used, P in (("SATILIK EMSALLER", p_used, p_P), ("KİRALIK EMSALLER", r_used, r_P)):
+        print("\n%s (hedefe taşınmış hali):" % title)
+        for k, (v, s) in P.cache.items():
+            print("  fark %-30s %+4.0f%%  (%s)" % ("%s: %s → %s" % (re_.LABEL[k[0]], re_.VAL_TR[k[1]], re_.VAL_TR[k[2]]), (v - 1) * 100, s))
+        for u in sorted(used, key=lambda u: u[1]):
+            r = u[0]
+            d = re_.dist_m(r, t)
+            print("  %-11s %4.0f m²  → %-11s %-9s %s%s" % (fmt(r["rent"]), r["net"], fmt(round(u[1], -2)),
+                                                       ("%.0f m" % d) if d is not None else r["mahalle"][:9],
+                                                       r["url"], "" if u[4] else "  (aykırı, atıldı)"))
+    print('\n--rent %d --rent-range %d,%d --rent-n %d --pr-segment-now %.2f --source "pr_segment=%s"'
+          % (round(r_est, -2), round(lo, -2), round(hi, -2), len(r_kept), seg, src))
 
 
 if __name__ == "__main__":

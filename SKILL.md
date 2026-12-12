@@ -3,7 +3,7 @@ name: turkey-buy-vs-rent
 description: Compare buying a specific home in Türkiye with renting it and investing the difference over ~10 years, using a bundled deterministic model that prints a fixed-format Turkish report. Use for a Turkish listing or scenario with a price, rent and mortgage; not for property search, valuation or personalized legal/tax advice.
 ---
 
-# Türkiye: Ev Al vs Kirada Kal (v3.0)
+# Türkiye: Ev Al vs Kirada Kal (v3.1)
 
 This skill works in any agent that can read this file, search the web and run Python 3
 (standard library only). Your job is **research and inputs**; the script does **all math and
@@ -16,7 +16,7 @@ instead of being forecast:
 
 | Quantity | Treatment |
 |---|---|
-| House price | Price/rent ratio reverts to the segment's normal over 7 years, then grows with rent |
+| House price | Price/rent ratio moves to a target in the same years as rates normalize, then grows with rent. Target = today's ratio of similar homes (segment) × rate multiplier (~1.33 if rates normalize, 1 if never). The listing's premium over its segment is never earned back |
 | Rent, salary, long-run house price | Same real growth (default +1%), so no gap opens between them |
 | Mortgage | Fixed TL payment from the bank's **monthly nominal** rate, deflated by inflation each month |
 | Inflation and market real mortgage rate | Revert to normal in N years; report shows N = 2 / 5 / 8 / never |
@@ -57,29 +57,49 @@ to the script with `--source key="Source, date"`.
   back), run both readings and use the midpoint.
 - Listing prices exceed transaction prices (bargaining). Mention this when relevant.
 
-### 2.2 Normal price/rent ratio (key `pr_normal`), REQUIRED
-This is the most important assumption. Ratios differ structurally by district (roughly 10 years in some
-Istanbul districts and 20–26 in others) and by type of home (luxury, new, site/residence and large homes
-trade at higher ratios). Long histories exist only at district or city level; the home's segment can only be
-measured today. So combine them and **let the script do the arithmetic** with three measured inputs:
+### 2.2 Segment price/rent ratio (`--pr-segment-now`, key `pr_segment`), REQUIRED
+Where the house price goes depends on one story: whether and when rates normalize. The model ties
+the price/rent ratio to it:
 
-| Flag | What to measure |
-|---|---|
-| `--pr-area-normal` | District long-run average ratio (at least 8–10 years, a full cycle). If no district history, use the city's. |
-| `--pr-area-now` | The same area's ratio **today**, from the same source and method as the segment figure below. |
-| `--pr-segment-now` | Today's ratio for homes like the target in that area: same age band, similar size and rooms, same site/residence status and quality. Median sale price per m² ÷ (12 × median rent per m²), sale and rent listings from the same platform and date. |
+- **Segment ratio** = what similar homes sell for, in years of their own rent, measured **today from
+  listings in the target's mahalle**. It keeps the structural premium of the location and the type
+  (new building, site, size) and works the same in every city.
+- **Rate multiplier** (`--pr-cycle`, default from `data/pr_cycle.json`): how much the ratio rises
+  when real mortgage rates fall to normal. It is national (the rate cycle is national), measured from
+  the 1988–2026 Istanbul series as the 2010–2019 average ÷ today, cross-checked with Türkiye data.
+  Do not change it per listing; update the data file when a new year of data is out. For coastal or
+  tourist areas with strong foreign/holiday demand (e.g. Antalya coast, Bodrum) add a `--warning`
+  that the multiplier may not hold there.
+- **The listing's own premium** (its ratio ÷ segment ratio − 1) is shown in the report and is never
+  earned back in any scenario: an overpriced listing loses that premium.
 
-The script computes normal = area normal × (segment now ÷ area now) and prints this formula in the report.
-The premium of the segment over its area is treated as structural; only the cycle of the area reverts.
+How to measure the segment ratio:
+1. Collect **sale listings** of the same room count in the target's mahalle (and neighbours, nearest
+   first) with price, net/gross m², building age, floor and link; and **rental listings** for
+   `rent_estimate.py` as in 2.1. Same platforms, same date. Wait a few seconds between pages; never
+   hammer a site, and if one blocks access, stop using it.
+2. Run `python3 scripts/segment_ratio.py --sale sale.json --rent rent.json --neighbors "A,B"
+   --target '{"price": 7750000, "mahalle": "...", "rooms": "2+1", "net": 66, ...}'`.
+   It gives every sale comparable its own rent with the rent method (so a kot flat is compared with
+   kot rents), takes the median ratio (dropping comps >30% away; neighbours are added until 10 comps),
+   excludes the listing itself, and prints the ratio, the listing's premium and the source line.
+3. Pass `--pr-segment-now` and `--source pr_segment="..."`. Use the same `--rent` that the target's
+   ratio was computed with, so the listing premium in the report is consistent.
+4. Comparables are matched on room count, size and building-age group (new buildings sell at
+   higher multiples of their rent). A neighbour is used only if its rents were collected too, so
+   collect rentals in every neighbour you collect sales in. If the script used fewer than 5 homes,
+   collect more pages or neighbours; if it still has fewer, add a `--warning` with the count.
+5. A large premium or discount can be real mispricing or quality the listing data does not show
+   (renovation, view, a defect). Look at the listing's description and photos and say which it seems
+   to be; the model treats it as mispricing.
 
-Rules:
-- Never mix sources inside a ratio pair: listing-based and appraisal-based ratios differ by several years.
-  `--pr-area-now` and `--pr-segment-now` must come from the same platform; `--pr-area-normal` and the
-  historical series it comes from must share one method.
-- Report sample sizes, dates and platforms in `--source pr_normal="..."`.
-- Use `--pr-normal` directly only when the user supplies a normal ratio or the segment cannot be measured;
-  then add a `--warning` saying the home is compared with the area average.
-- The report shows sensitivity at normal ±2; mention it if the verdict flips.
+Where listings come from: any platform that shows price, m², rooms, age, floor and a link. On
+Hepsiemlak the list page `/{ilçe}-{mahalle}-satilik/daire-2-1` (and `-kiralik`) carries these
+fields in `window.__NUXT__` (price, sqm.netSqm, age, floor.name, district.name, detailUrl; title
+contains "eşyalı" when furnished), 24 per page with `?page=N`.
+
+The report shows the main scenario with the multiplier at its low / default / high values
+(`data/pr_cycle.json`); mention it if the verdict flips.
 
 ### 2.3 Building age (`--depreciation`)
 - Default 0.005 (0.5%/year real ageing, applied to the house and its rent).
@@ -136,12 +156,12 @@ From this skill's folder:
 python3 scripts/buy_vs_rent.py \
   --price 8000000 --rent 30000 \
   --mortgage-monthly 0.026 --infl-now 0.30 --infl-long 0.20 \
-  --pr-area-normal 19 --pr-area-now 22 --pr-segment-now 26.4 --fx-gap 0.07 \
+  --pr-segment-now 17.2 --fx-gap 0.07 \
   --title "Kadıköy, 3+1, 12 yaşında bina" \
   --source mortgage="Banka X, 07.12.2026" \
   --source inflation="TÜİK Kasım 2026; 10Y DİBS ve TÜFE'ye endeksli DİBS, 19.11.2026" \
   --source rent="12 ilan, aynı mahalle, medyan, 07.12.2026" \
-  --source pr_normal="Endeksa ilçe 10 yıl ort.; ilçe ve segment bugün: 48 satış / 35 kira ilanı, aynı platform, 07.12.2026" \
+  --source pr_segment="segment_ratio.py: 23 satılık ilan, aynı mahalle + 1 yan mahalle, 07.12.2026" \
   --source fx="TCMB REK Kasım 2026 / 15 yıllık ortalama" \
   --html report.html
 ```

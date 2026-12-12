@@ -166,12 +166,13 @@ python3 scripts/buy_vs_rent.py \
   --html report.html
 ```
 
-Always pass `--html report.html`. The page opens with a one-sentence verdict, two tiles (the sensible
-price to buy = price at which buyer and renter tie with the S&P at its historical return, and this
-home's rent with comparable count, range and break-even rent), a "what does it depend on" chart
-(buyer − renter after 10 years against the S&P real USD return, with the rent range as a band and the
-break-even point marked) and three scenario tiles (S&P 3% / 7% / 9%); the scenario table, assumptions,
-sources, sensitivity and warnings sit under "Details". TR / EN switch built in. Pass the rent
+Always pass `--html report.html`. The page is mobile-first: a verdict badge (AL / KİRALA, in how many
+rate scenarios) with four numbers (gap after 10 years, break-even S&P return, sensible price to buy,
+this home's rent) and a flag for how the listing compares with similar homes; then the interactive
+chart (buyer − renter after 10 years against the S&P real USD return; rate-normalization switch
+2 / 5 / 8 / never; S&P 3% / 7% / 9% presets; drag or hover to read any point; the shaded band is the
+rent range). Assumptions, sources, the scenario table, sensitivity and warnings open in a details
+dialog (a bottom sheet on phones). TR / EN switch built in. Pass the rent
 estimate's range and comparable count with `--rent-range LOW,HIGH --rent-n N` (for an ambiguous
 feature, the two readings' rents); without them the band and count are left out. Free text you pass
 (`--title`, `--source`, `--warning`) is shown as written, so write it in the user's language. `--lang en` prints the report in English (default `tr`); use the language the user writes in.

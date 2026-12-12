@@ -33,29 +33,21 @@ to the script with `--source key="Source, date"`.
 - If a listing URL is given, read price, district/neighbourhood (mahalle), m², rooms, building age,
   floor, site/residence, furnishing and any stated rent before asking the user.
 - Keep the target's asking price. Never replace it with an area average.
-- **Estimate the rent with `scripts/rent_estimate.py`, never with a plain average of listings.**
-  A plain average is biased whenever the only same-mahalle listings differ from the target (often:
-  old buildings for rent, new building for sale; furnished mixed with unfurnished). The script
-  learns the mahalle's level only from that mahalle's listings, and learns the premiums for
-  building age, furnishing, elevator, parking, floor type (kot, giriş, bahçe, çatı) and size from
-  all listings in the district. The age premium between, say, 5- and 25-year-old buildings is
-  about the same in neighbouring mahalleler, so old same-mahalle listings still fix the location
-  level while the age premium comes from the district.
-- Collect rental listings for the target's **district and its neighbours** (aim for 150+; at least
-  4 in the target mahalle). For each record: rent, mahalle, net m² (or gross), building age,
-  furnished (eşyalı/eşyasız), elevator, parking, floor text, URL. Text values from listing sites
-  are accepted as-is. Same platform and date for all.
-- Do not tune the estimate to a single rent the user mentions; that does not generalise. The script
-  guards against bad listings itself (drops duplicates, down-weights outliers) and prints its
-  cross-validated error on listings it has not seen; report that error with the estimate.
-- Run: `python3 scripts/rent_estimate.py --comps comps.json --target '{"mahalle": "...", "net": 66,
-  "age": "11-15", "furnished": false, "elevator": false, "parking": true, "floor": "Kot 1"}'`.
-  Pass the printed estimate to `--rent`, its source line to `--source rent=...`, and show the user
-  the same-mahalle listings re-priced to the target (with links) so they can check the logic.
-- When a field of the target is unclear (e.g. a kot flat that is at 3rd-floor height on the facade),
-  run both readings and report the range; use the midpoint.
-- Report the 80% range. If the buy/rent verdict flips inside it, say the result depends on rent and
-  give the break-even rent.
+- **Estimate the rent with `scripts/rent_estimate.py`, not with a plain average.** Listings rarely
+  match the target one-to-one (age, furnishing, floor, size), but they show what raises or lowers
+  rent. The script moves every comparable to the target's features with fixed, rounded factors
+  measured on 205 Kağıthane listings (Dec 2026): building 0–5 years +5%, 16+ years −15% (vs 6–15);
+  furnished +20%; parking or site +10%; elevator +5%; kot −15%, bahçe −10%, giriş/çatı −5%;
+  rent ∝ (net m²)^0.5. Then it takes the median and drops comps more than 30% from it.
+- Which listings: same mahalle and room count if there are at least 5; otherwise add neighbouring
+  mahalleler (`--neighbors`, nearest first), scaled by the rent-per-m² ratio between the two
+  mahalleler. Collect from more than one platform (e.g. Hepsiemlak + Emlakjet), same date.
+- Run: `python3 scripts/rent_estimate.py --comps comps.json --neighbors "A,B" --target '{"mahalle":
+  "...", "rooms": "2+1", "net": 66, "age": 13, "furnished": false, "elevator": false,
+  "parking": true, "floor": "Kot 1"}'`. Pass the estimate to `--rent` and its source line to
+  `--source rent=...`, and show the user the comps it used, with links.
+- When a feature of the target is ambiguous (e.g. kot at the entrance but 3rd-floor height at the
+  back), run both readings and use the midpoint.
 - Listing prices exceed transaction prices (bargaining). Mention this when relevant.
 
 ### 2.2 Normal price/rent ratio (key `pr_normal`), REQUIRED

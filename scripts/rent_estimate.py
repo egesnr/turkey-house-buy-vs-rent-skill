@@ -160,6 +160,13 @@ def main():
     rows = [norm(r) for r in json.load(open(a.comps, encoding="utf-8"))]
     tj = open(a.target[1:], encoding="utf-8").read() if a.target.startswith("@") else a.target
     t = norm(json.loads(tj))
+    if t["furnished"]:
+        # A sale listing sold with furniture is still valued as a home: the
+        # furniture is a separate, fast-depreciating asset, and most buyers
+        # move in with their own. Price the rent unfurnished.
+        t["furnished"] = False
+        print("not: hedef ev eşyalı satılıyor; kira eşyasız olarak hesaplandı "
+              "(eşyalar ayrı bir değer, evin kira karşılığına dahil edilmez).")
     nbs = [n.strip() for n in a.neighbors.split(",") if n.strip()]
     est, rule, used, kept, notes = estimate(rows, t, nbs)
     f = lambda v: f"{v:,.0f}".replace(",", ".")

@@ -46,6 +46,8 @@ to the script with `--source key="Source, date"`.
   "...", "rooms": "2+1", "net": 66, "age": 13, "furnished": false, "elevator": false,
   "parking": true, "floor": "Kot 1"}'`. Pass the estimate to `--rent` and its source line to
   `--source rent=...`, and show the user the comps it used, with links.
+- A sale listing marked eşyalı is priced as **unfurnished**: the furniture is a separate,
+  fast-depreciating asset and is not part of the home's rent value. Ask whether it is included.
 - When a feature of the target is ambiguous (e.g. kot at the entrance but 3rd-floor height at the
   back), run both readings and use the midpoint.
 - Listing prices exceed transaction prices (bargaining). Mention this when relevant.

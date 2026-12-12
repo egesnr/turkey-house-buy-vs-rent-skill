@@ -1,12 +1,13 @@
-# 🏠 Turkey House Buy vs. Rent — AI Skill (v3.0)
+# 🏠 Turkey House Buy vs. Rent — AI Skill (v3.1)
 
 An AI agent skill plus a deterministic Python engine that compares **buying a specific home in Türkiye**
 with **renting it and investing the difference** over ~10 years. It works with any agent that can read
 `SKILL.md`, search the web and run Python 3 (standard library only): Claude, ChatGPT/Codex, Gemini and others.
 
-The agent does the research (rent comparables, the district's normal price/rent ratio, mortgage rate,
-inflation, real exchange rate). The script does **all math and all formatting**, so the report looks the
-same whichever model runs it.
+Send a listing from any Turkish city. The agent collects nearby rental and sale listings plus the mortgage
+rate, inflation and real exchange rate; the bundled scripts estimate **what the home rents for and what it is
+worth next to similar homes**, run the model, and print the reply. The script does **all math and all
+formatting**, so the answer is the same short verdict plus an interactive report whichever model runs it.
 
 ---
 
@@ -27,73 +28,45 @@ The playground is a JavaScript port of the same engine, verified numerically aga
 ## 🚀 Example
 
 ```bash
+# 1) rent and value of the home from nearby listings (same method for both)
+python3 scripts/segment_ratio.py --sale sale.json --rent rent.json \
+  --target '{"price": 8000000, "rooms": "2+1", "net": 66, "age": 12, "floor": "3. Kat", "lat": 41.08, "lon": 29.00}'
+
+# 2) the model (flags printed by step 1, plus market inputs)
 python3 scripts/buy_vs_rent.py \
-  --price 8000000 --rent 30000 \
-  --mortgage-monthly 0.026 --infl-now 0.30 --infl-long 0.20 \
-  --pr-normal 19 --fx-gap 0.07 --title "Örnek daire" \
-  --source mortgage="örnek girdi" --source inflation="örnek girdi" \
-  --source rent="örnek girdi" --source pr_normal="örnek girdi" --source fx="örnek girdi"
+  --price 8000000 --rent 40000 --rent-range 35000,45000 --rent-n 10 --pr-segment-now 15.5 \
+  --mortgage-monthly 0.0287 --infl-now 0.30 --infl-long 0.24 --down-pct 0.5 \
+  --title "Örnek daire, 2+1" --source mortgage="örnek girdi" --html report.html
 ```
 
-Visual report written by `--html` (example inputs):
+The script prints the **whole chat reply** (example inputs, not a market view). The agent copies it
+verbatim and attaches the HTML report; nothing else:
+
+```text
+🏠 Örnek daire, 2+1
+KARAR: KİRALA (4/4 faiz senaryosunda)
+
+• 10 yıl sonra fark: Kiracı 1,2M TL önde (S&P %7, bugünün TL'siyle)
+• Başa baş S&P getirisi: %5,8 (üstünde kiralamak, altında almak kazanır; tarihsel ~%7)
+• Almak için makul fiyat: 7,4M TL'ye kadar (ilan fiyatının %7 altı)
+• Bu evin kirası: ~40.000 TL/ay (10 emsal, 35.000–45.000)
+• Benzer evlerden %8 pahalı
+  Fark ölçemediğimiz bir kaliteden geliyorsa: KİRALA (kiracı 0,5M TL önde)
+
+📊 Etkileşimli rapor (grafik, senaryolar, varsayımlar ve kaynaklar): report.html
+
+Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.
+```
+
+`report.html` is a mobile-first interactive page: the verdict with four key numbers, a chart of
+buyer − renter after 10 years against the S&P return (switch how fast rates normalize, tap S&P 3% / 7% / 9%,
+drag to read any point; the band is the rent range), and assumptions, sources, the scenario table and
+sensitivity in a details sheet. TR / EN switch built in.
 
 <p align="center"><img src="docs/report_preview.png" alt="HTML report preview" width="760" style="max-width: 100%; border-radius: 8px;"></p>
 
-Text output (example inputs, not a market view):
-
-```text
-════════════════════════════════════════════════════════════
-EV AL mı, KİRADA KAL mı? — Örnek daire
-════════════════════════════════════════════════════════════
-
-SONUÇ: 4 senaryonun 4'ünde KİRALA.
-Ana senaryoda (5. yıl) kiracının yakalaması için S&P'nin dolar bazında
-yılda %0,2 reel getirmesi gerekiyor (tarihsel referans ~%7).
-
-── EV VE KREDİ ─────────────────────────────────────────────
-Fiyat            8.000.000 TL     Kira            30.000 TL/ay
-Fiyat/kira       22,2 yıl         Normal oran     19,0 yıl → PAHALI
-Başlangıç parası 4.480.000 TL     Aylık taksit    109.009 TL
-                                                  (sabit, 120 ay, %2,60/ay)
-
-── SONUÇ (bugünün parasıyla, 10 yıl) ───────────────────────
-Faiz normale dönüş    2. yıl       5. yıl       8. yıl       hiç          
-Alıcı serveti         6,9M         6,9M         6,9M         6,9M         
-Kiracı serveti*       12,4M        13,0M        13,0M        12,8M        
-KARAR                 KİRALA +%80  KİRALA +%88  KİRALA +%88  KİRALA +%85  
-Refinansman           2. yıl       4. yıl       4. yıl       yok          
-Eşik (S&P $ reel)     %0,8         %0,2         %0,2         %0,5         
-  +%15 önde           %2,2         %1,7         %1,7         %1,9         
-  +%35 önde           %3,9         %3,4         %3,4         %3,6         
-
-* S&P dolar bazında %7 reel (tarihsel ortalama) varsayımıyla. Karar için eşik satırına bakın.
-  Gelir girilmedi: iki tarafın gider farkı kiracının portföyüne yansır,
-  bu yüzden alıcı serveti senaryolar arasında az değişir.
-
-── BÖLGE NORMALİ YANLIŞSA SONUÇ DEĞİŞİR Mİ? ────────────────
-Ana senaryo (5. yıl), normal fiyat/kira oranı ±2 yıl ile yeniden hesaplandı.
-  Normal oran 17,0 yıl olsaydı → KİRALA · gereken S&P getirisi -%0,9
-  Normal oran 19,0 yıl (kullanılan) → KİRALA · gereken S&P getirisi %0,2
-  Normal oran 21,0 yıl olsaydı → KİRALA · gereken S&P getirisi %1,2
-✓ Üç durumda da karar aynı: sonuç bu varsayıma duyarlı değil.
-
-── VARSAYIMLAR VE KAYNAKLAR ────────────────────────────────
-Kredi faizi      %2,60/ay (yıllık %36,1)                 [örnek girdi]
-Enflasyon        %30 → %20                               [örnek girdi]
-Reel kredi faizi %4,7 → %2,0                             [hesaplanan]
-Kur sapması      TL %7 güçlü (yılda %0,7)                [örnek girdi]
-Kira emsali      30.000 TL/ay                            [örnek girdi]
-Normal oran      19,0 yıl, 7 yılda                       [örnek girdi]
-Reel büyüme      kira/ev/maaş %1,0, yıpranma %0,5        [varsayım]
-Maliyetler       alım %6, satış %4, sahiplik %1,0/yıl    [kaynak yok]
-
-── UYARILAR ────────────────────────────────────────────────
-• Yok.
-════════════════════════════════════════════════════════════
-Model v3.0. Senaryo analizi; tahmin veya kişisel yatırım tavsiyesi değildir.
-```
-
-`--html report.html` also writes the result as a visual dashboard (same design as the playground, with inputs, sources and a TR / EN switch). `--lang en` prints the report in English. `--json` prints machine-readable results instead of the report.
+`--full` prints the long text report (only for platforms that cannot show the HTML), `--lang en` English,
+`--json` machine-readable results.
 
 ---
 
@@ -104,7 +77,8 @@ Everything is computed in **today's TL** (real terms). Each uncertain quantity r
 
 | Part | Treatment |
 |---|---|
-| **House price** | Price/rent ratio reverts to the segment's normal over 7 years, then grows with rent. Normal = area long-run ratio × (similar homes' ratio today ÷ area ratio today), computed by the script from `--pr-area-normal`, `--pr-area-now`, `--pr-segment-now`. Building ageing (default 0.5%/yr) applies to both price and rent. |
+| **Rent and value** | Both estimated the same way from listings: the nearest 10 rental and 10 sale listings are moved to the target feature by feature (age, floor, elevator, parking, size), each difference measured from nearby listings that differ only in it, blended with defaults measured on 659 listings in five cities. Value ÷ yearly rent = the segment ratio. |
+| **House price path** | The price/rent ratio moves to segment ratio × rate multiplier in the same years as rates normalize (1.33 if they do, from the 1988–2026 Istanbul series; 1 if never), then grows with rent. A listing's premium over its estimated value is not earned back; a second reading shows the result if that premium is quality the data cannot see. Building ageing (default 0.5%/yr) applies to both price and rent. |
 | **Rent, salary, long-run house price** | Same real growth (default +1%/yr), so no gap opens between them. |
 | **Mortgage** | Fixed TL instalment from the bank's **monthly nominal** rate, deflated by inflation month by month. A fixed-rate loan gets lighter when inflation is high. |
 | **Inflation & market real mortgage rate** | Start from the latest TÜİK CPI and today's real rate; revert to the long-run level (from bond-market breakeven) and a normal real rate (2%) in N years. The report shows N = 2 / 5 / 8 / never. |
@@ -112,6 +86,15 @@ Everything is computed in **today's TL** (real terms). Each uncertain quantity r
 | **Renter** | Invests the starting money (down payment + buying costs) and each year's cost difference. TL real return = (1 + S&P USD real) × (1 + real-exchange-rate correction). |
 | **Hurdle rate** | The S&P **USD real** return the renter needs to tie, beat by 15% or beat by 35%. Solved, not forecast. Flagged if outside −30%…+40%. |
 | **Tax** | Capital gains tax only if sold within 5 years (simplified single rate, indexed basis). |
+
+### What's new in v3.1
+- **Value from listings, like rent:** the home's value is estimated from the nearest sale listings with the same comparables method as rent; floor and building age move prices more than rents, measured on 335 sale / 324 rental listings in Kağıthane, Şişli, Ankara Çankaya, İzmir Karşıyaka and Kayseri Talas.
+- **Nearest listings by coordinates** instead of neighbourhood boundaries.
+- **Price/rent target tied to the rate story:** no fixed "normal ratio"; rate multiplier from the 1988–2026 Istanbul series (`data/pr_cycle.json`).
+- **Two readings** of a listing's premium (mispricing vs unmeasured quality).
+- **Fair price and break-even rent** computed by the script.
+- **Fixed chat reply** printed by the script and a **mobile-first interactive report**.
+- Works for any city: everything local is measured from that city's listings.
 
 ### Why v3 (changes from v2.4)
 - **Mortgage fix:** v2 built the instalment from a real rate, which silently turned a fixed TL loan into an inflation-indexed one. v3 uses the bank's nominal rate and a fixed TL instalment.

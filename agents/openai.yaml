@@ -1,7 +1,7 @@
 interface:
   display_name: Türkiye Buy vs. Rent
-  short_description: Compare buying with renting and investing
-  default_prompt: Use $turkey-buy-vs-rent to evaluate this Turkish home purchase scenario.
+  short_description: Buy this Turkish home, or rent it and invest?
+  default_prompt: Use $turkey-buy-vs-rent to decide whether to buy this home in Türkiye or rent it and invest.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

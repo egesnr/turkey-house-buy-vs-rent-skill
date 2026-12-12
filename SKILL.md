@@ -1,6 +1,6 @@
 ---
 name: turkey-buy-vs-rent
-description: Compare buying a specific home in Türkiye with renting it and investing the difference over ~10 years, using a bundled deterministic model that prints a fixed-format Turkish report. Use for a Turkish listing or scenario with a price, rent and mortgage; not for property search, valuation or personalized legal/tax advice.
+description: Decide whether buying a specific home in Türkiye beats renting it and investing the difference over 10 years. Use when the user shares a Turkish listing (link or details) or asks whether to buy or rent a home in any Turkish city. Estimates the home's rent and value from nearby listings, runs a bundled deterministic model and returns a fixed short verdict plus an interactive, mobile-friendly report. Not for property search or legal/tax advice.
 ---
 
 # Türkiye: Ev Al vs Kirada Kal (v3.1)

@@ -1,141 +1,231 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="tr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ev Al vs Kirada Kal — Karar Playground</title>
+<title>Ev Al vs Kirada Kal — Playground</title>
 <style>
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f5f7fa;margin:0;padding:20px;color:#172033}
-.card{max-width:980px;margin:auto;background:#fff;padding:24px;border-radius:16px;box-shadow:0 5px 22px #00000012}
-.header-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
-h2{margin:0 0 4px}.sub{color:#667085;margin:0}
-.github-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;background:#24292f;color:#fff;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600;transition:all .2s;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.1)}
-.github-btn:hover{background:#0969da;transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,0.15)}
-.grid{display:grid;grid-template-columns:340px 1fr;gap:26px}
-.control{margin:15px 0}.control label{display:flex;justify-content:space-between;font-size:14px;font-weight:700}.val{font-variant-numeric:tabular-nums;color:#175cd3}
-input[type=range]{width:100%;margin-top:8px}
-.hurdles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.h{padding:14px;border:1px solid #e4e7ec;border-radius:12px;background:#fafafa}.h small{display:block;color:#667085;min-height:36px}.h b{display:block;font-size:20px;margin-top:7px}
-.scenario{margin-top:14px;padding:18px;border-radius:13px;background:#f8fafc;border:1px solid #e4e7ec}
-.verdict{font-size:20px;font-weight:850;margin-bottom:12px}.wealth{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.metric{padding:12px;background:#fff;border-radius:10px;border:1px solid #eaecf0}.metric small{display:block;color:#667085}.metric b{font-size:18px}
-.benchmark{margin-top:12px;padding:12px;border-radius:10px;background:#f9fafb;font-size:13px;color:#475467}
-.note{font-size:12px;color:#667085;line-height:1.55;margin-top:18px;border-top:1px solid #eee;padding-top:14px}
-.good{color:#067647}.warn{color:#b54708}
-.repo-link{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:18px;padding-top:14px;border-top:1px solid #eee}
-.repo-link a{display:flex;align-items:center;gap:6px;color:#667085;text-decoration:none;font-size:12px;transition:color .15s}
-.repo-link a:hover{color:#175cd3}
-.repo-link svg{width:18px;height:18px;fill:currentColor}
-@media(max-width:760px){.header-row{flex-direction:column}.grid{grid-template-columns:1fr}.hurdles,.wealth{grid-template-columns:1fr}}
+:root{--ink:#101828;--muted:#667085;--line:#eaecf0;--rent:#12b76a;--rent-bg:#ecfdf3;--rent-ink:#05603a;--buy:#f79009;--buy-bg:#fffaeb;--buy-ink:#93370d;--blue:#175cd3;--mid:#eaaa08;--mid-bg:#fefbe8;--mid-ink:#854a0e}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(180deg,#eef4ff 0,#f5f7fa 260px);margin:0;padding:20px;color:var(--ink)}
+.card{max-width:1080px;margin:auto;background:#fff;padding:26px;border-radius:18px;box-shadow:0 8px 30px #1018281a}
+.header-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+h2{margin:0 0 4px;font-size:24px}.sub{color:var(--muted);margin:0;font-size:14px}
+.actions{display:flex;gap:8px;align-items:center}
+.lang{display:inline-flex;border:1px solid #d0d5dd;border-radius:9px;overflow:hidden}
+.lang button{border:0;background:#fff;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--muted)}
+.lang button.on{background:var(--ink);color:#fff}
+.github-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;background:#24292f;color:#fff;text-decoration:none;border-radius:9px;font-size:13px;font-weight:600;white-space:nowrap}
+.github-btn:hover{background:#0969da}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:28px}.grid>div{min-width:0}
+.group{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:800;margin:18px 0 2px}
+.group:first-child{margin-top:0}
+.control{margin:11px 0}.control label{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:700}
+.val{font-variant-numeric:tabular-nums;color:var(--blue);white-space:nowrap}
+input[type=range]{width:100%;margin-top:7px;accent-color:var(--blue)}
+.panel{border:1px solid #e4e7ec;border-radius:12px;background:#fff;box-shadow:0 1px 2px #1018280d}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #eaecf0}
+.ph span{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.ph em{font-style:normal;font-size:12px;color:var(--muted)}
+.sum{padding:16px}
+.sumtop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sumtop h3{margin:0;font-size:26px;letter-spacing:-.01em}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.chip i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.chip.rent{background:#ecfdf3;color:#067647}.chip.rent i{background:#17b26a}
+.chip.buy{background:#fff4ed;color:#b93815}.chip.buy i{background:#ef6820}
+.chip.mix{background:#f2f4f7;color:#344054}.chip.mix i{background:#667085}
+.sumsub{margin:6px 0 0;color:#475467;font-size:14px;line-height:1.5}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #eaecf0}
+.kpi{padding:14px 16px;border-right:1px solid #eaecf0}.kpi:last-child{border-right:0}
+.kpi small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:22px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .d{font-size:12px;font-weight:600;margin-top:2px;color:var(--muted)}
+.pos{color:#067647!important}.neg{color:#b93815!important}
+.hurdles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.h{padding:14px 16px}
+.h small{display:block;color:var(--muted);font-size:12px;font-weight:600}.h b{display:block;font-size:24px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.h .d{font-size:12px;color:var(--muted);margin-top:2px}
+table.ft{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.ft th{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:10px 10px;background:#f9fafb;border-bottom:1px solid #eaecf0;white-space:nowrap}
+table.ft th:first-child,table.ft td:first-child{text-align:left}
+table.ft td{padding:11px 10px;border-bottom:1px solid #f2f4f7;text-align:right;font-size:14px;font-weight:600;white-space:nowrap}
+table.ft td:first-child{color:#475467;font-weight:500}
+table.ft tr:last-child td{border-bottom:0}
+table.ft tbody tr:hover td{background:#fcfcfd}
+table.ft .m{background:#f5f8ff}
+table.ft th.m{color:var(--blue)}
+table.ft th .tagm{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#eff4ff;color:var(--blue);font-size:10px}
+table.ft .chip{padding:3px 8px;font-size:12px;gap:5px}table.ft td:first-child,table.ft th:first-child{padding-left:16px}
+table.ft tr.sub td{font-size:13px;color:#667085;font-weight:500}
+.scroll{overflow-x:auto}
+.info{margin-top:14px;padding:12px 16px;font-size:12.5px;color:#475467;line-height:1.65}
+.note{font-size:12px;color:var(--muted);line-height:1.55;margin-top:18px;border-top:1px solid #eee;padding-top:14px}
+.repo-link{display:flex;justify-content:center;margin-top:14px}
+.repo-link a{display:flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:12px}
+.repo-link a:hover{color:var(--blue)}
+svg.gh{width:17px;height:17px;fill:currentColor}
+@media(max-width:600px){.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(2){border-right:0}.kpi:nth-child(-n+2){border-bottom:1px solid #eaecf0}table.ft th,table.ft td{padding:9px 8px}}
+@media(max-width:760px){.header-row{flex-direction:column}.grid{grid-template-columns:1fr}.hurdles{grid-template-columns:1fr}}
 </style>
 </head>
 <body><div class="card">
 <div class="header-row">
-  <div>
-    <h2>🏠 Ev Almak mı, Kirada Kalıp Yatırım mı?</h2>
-    <p class="sub">Fiyat, kira, peşinat ve yatırım beklentini değiştir; karar eşikleri anında güncellensin.</p>
+  <div><h2 id="t_title"></h2><p class="sub" id="t_sub"></p></div>
+  <div class="actions">
+    <div class="lang"><button id="lang_tr">TR</button><button id="lang_en">EN</button></div>
+    <a href="https://github.com/egesnr/turkey-house-buy-vs-rent-skill" target="_blank" rel="noopener noreferrer" class="github-btn"><svg class="gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg><span>GitHub</span></a>
   </div>
-  <a href="https://github.com/egesnr/turkey-house-buy-vs-rent-skill" target="_blank" rel="noopener noreferrer" class="github-btn" title="View Skill & Code on GitHub">
-    <svg height="18" width="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
-    <span>GitHub Repo</span>
-  </a>
 </div>
-
 <div class="grid">
 <div>
-<div class="control"><label>Konut fiyatı <span id="priceV" class="val"></span></label><input id="price" type="range" min="3000000" max="25000000" step="250000" value="8000000"></div>
-<div class="control"><label>Aylık kira <span id="rentV" class="val"></span></label><input id="rent" type="range" min="15000" max="150000" step="1000" value="48000"></div>
-<div class="control"><label>Peşinat <span id="downV" class="val"></span></label><input id="down" type="range" min="15" max="80" step="5" value="50"></div>
-<div class="control"><label>Aylık kredi faizi <span id="mortgageV" class="val"></span></label><input id="mortgage" type="range" min="1.5" max="5.0" step=".05" value="3.00"></div>
-<div class="control"><label>Vade / ufuk <span id="holdV" class="val"></span></label><input id="hold" type="range" min="3" max="20" step="1" value="10"></div>
-<div class="control"><label>Beklenen yatırım getirisi <span id="stockV" class="val"></span></label><input id="stock" type="range" min="0" max="20" step=".5" value="7.5"></div>
-<div class="benchmark"><b>Brüt amortisman:</b> <span id="pr"></span><br><b>Model benchmark:</b> TÜFE + %7,8 net reel/yıl</div>
+<div class="group" id="g_home"></div>
+<div class="control"><label><span id="l_price"></span><span id="priceV" class="val"></span></label><input id="price" type="range" min="2000000" max="40000000" step="250000" value="8000000"></div>
+<div class="control"><label><span id="l_rent"></span><span id="rentV" class="val"></span></label><input id="rent" type="range" min="10000" max="200000" step="1000" value="30000"></div>
+<div class="control"><label><span id="l_prn"></span><span id="prnV" class="val"></span></label><input id="prn" type="range" min="6" max="30" step=".5" value="16"></div>
+<div class="group" id="g_loan"></div>
+<div class="control"><label><span id="l_down"></span><span id="downV" class="val"></span></label><input id="down" type="range" min="15" max="80" step="5" value="50"></div>
+<div class="control"><label><span id="l_mort"></span><span id="mortgageV" class="val"></span></label><input id="mortgage" type="range" min="1.0" max="5.0" step=".05" value="2.60"></div>
+<div class="control"><label><span id="l_hold"></span><span id="holdV" class="val"></span></label><input id="hold" type="range" min="3" max="20" step="1" value="10"></div>
+<div class="group" id="g_macro"></div>
+<div class="control"><label><span id="l_inow"></span><span id="inowV" class="val"></span></label><input id="inow" type="range" min="5" max="80" step="1" value="30"></div>
+<div class="control"><label><span id="l_ilong"></span><span id="ilongV" class="val"></span></label><input id="ilong" type="range" min="3" max="60" step="1" value="20"></div>
+<div class="control"><label><span id="l_fx"></span><span id="fxV" class="val"></span></label><input id="fx" type="range" min="-30" max="30" step="1" value="7"></div>
+<div class="control"><label><span id="l_stock"></span><span id="stockV" class="val"></span></label><input id="stock" type="range" min="0" max="12" step=".5" value="7"></div>
 </div>
-
 <div>
-<div class="hurdles">
-<div class="h"><small>🟰 Ev almakla eşitlenmek</small><b id="tie">—</b></div>
-<div class="h"><small>📈 Ev almaktan %15 daha yüksek servet</small><b id="plus15">—</b></div>
-<div class="h"><small>🚀 Ev almaktan %35 daha yüksek servet</small><b id="plus35">—</b></div>
+<div class="panel">
+ <div class="ph"><span id="t_sum"></span><em id="t_sumr"></em></div>
+ <div class="sum"><div class="sumtop"><h3 id="vH"></h3><span id="vChip" class="chip"></span></div><p class="sumsub" id="vP"></p></div>
+ <div class="kpis">
+  <div class="kpi"><small id="k1l"></small><b id="k1"></b><div class="d" id="k1d"></div></div>
+  <div class="kpi"><small id="k2l"></small><b id="k2"></b><div class="d" id="k2d"></div></div>
+  <div class="kpi"><small id="k3l"></small><b id="k3"></b><div class="d" id="k3d"></div></div>
+  <div class="kpi"><small id="k4l"></small><b id="k4"></b><div class="d" id="k4d"></div></div>
+ </div>
 </div>
-
-<div class="scenario">
-<div id="verdict" class="verdict">Hesaplanıyor…</div>
-<div class="wealth">
-<div class="metric"><small>Ev alma net serveti</small><b id="buyW">—</b></div>
-<div class="metric"><small>Kiracı yatırım portföyü</small><b id="rentW">—</b></div>
-<div class="metric"><small>10. yıl servet farkı</small><b id="diff">—</b></div>
-<div class="metric"><small>İlk yıl aylık kredi</small><b id="payment">—</b></div>
+<div class="panel" style="margin-top:14px">
+ <div class="ph"><span id="t_tbl"></span><em id="t_tblr"></em></div>
+ <div class="scroll"><table class="ft" id="scs"></table></div>
 </div>
-<div id="gap" class="benchmark"></div>
+<div class="panel info" id="info"></div>
 </div>
 </div>
-</div>
-
-<div class="note" id="modelInfo"><strong>Model bilgileri:</strong> Güncelleniyor…</div>
-
-<div class="repo-link">
-<a href="https://github.com/egesnr/turkey-house-buy-vs-rent-skill" target="_blank" rel="noopener noreferrer" title="GitHub deposunu görüntüle">
-<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-<span>Kaynak kodu · GitHub</span>
-</a>
-</div>
+<div class="note" id="t_note"></div>
+<div class="repo-link"><a href="https://github.com/egesnr/turkey-house-buy-vs-rent-skill" target="_blank" rel="noopener noreferrer"><svg class="gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span id="t_src"></span></a></div>
 </div>
 <script>
-const F={term:10,own:.015,buyTx:.02,sellTx:.04,cumInf:1.8,normalPr:18,close:7,rentGrowth:.01,refiTarget:.04,refiNormalizeYears:5,refiCost:.02,benchmark:.078,expectedInflation:.2369};
-function pay(l,r,y){const m=r/12,n=y*12;return r===0?l/n:(l*m)/(1-Math.pow(1+m,-n))}
-function balance(l,r,term,e){if(e>=term)return 0;const m=r/12,n=term*12,t=e*12;if(r===0)return l*(1-t/n);return l*(Math.pow(1+m,n)-Math.pow(1+m,t))/(Math.pow(1+m,n)-1)}
-function chooseRefi(initialLoan,startRate,term){
- let original=pay(initialLoan,startRate,term),best={cost:original*term*12,year:null,rate:null};
- if(F.refiTarget>=startRate)return best;
- for(let year=1;year<term;year++){
-   let frac=Math.min(1,year/Math.max(1,F.refiNormalizeYears));
-   let market=startRate+(F.refiTarget-startRate)*frac;
-   let b=balance(initialLoan,startRate,term,year),remain=term-year,newLoan=b*(1+F.refiCost);
-   let np=pay(newLoan,market,remain),cost=original*year*12+np*remain*12;
-   if(cost<best.cost)best={cost,year,rate:market};
- }
- return best;
-}
-function catchup(pr){return F.rentGrowth-Math.log(1+(pr/F.normalPr-1))/Math.max(1,F.close)}
-function sim(price,rent,down,hold,stock,mortgageReal){
- let initialLoan=1-down,plan=chooseRefi(initialLoan,mortgageReal,F.term);
- let rate=mortgageReal,loan=initialLoan,term=F.term,e=0,pmt=pay(loan,rate,term),first=pmt*price,H=1,port=down+F.buyTx;
- const r0=rent/price,a=catchup(price/(rent*12));
- for(let y=1;y<=hold;y++){
-  e++; H*=1+(y<=F.close?a:F.rentGrowth);
-  if(plan.year===y){loan=balance(loan,rate,term,e-1)*(1+F.refiCost);term=F.term-y;rate=plan.rate;e=1;pmt=pay(loan,rate,term)}
-  const ry=r0*Math.pow(1+F.rentGrowth,y-1),own=F.own*H,annual=e<=term?pmt:0;
-  port=port*(1+stock)+(12*annual+own-12*ry);
- }
- const b=balance(loan,rate,term,e),sale=H*(1-F.sellTx);let tax=0;if(hold<5)tax=Math.max(0,sale-F.cumInf)*.20;
- return {buy:(sale-b-tax)*price,rent:port*price,first,plan};
-}
-function hurdle(price,rent,down,hold,mult,mortgageReal){
- const target=sim(price,rent,down,hold,0,mortgageReal).buy*mult;let lo=-.5,hi=3;
- for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(sim(price,rent,down,hold,mid,mortgageReal).rent<target)lo=mid;else hi=mid}
- const x=(lo+hi)/2;return {x,sat:x<=-.30||x>=.40};
-}
-const tl=n=>Math.round(n).toLocaleString("tr-TR")+" TL";
-const pct=x=>"TÜFE "+(x>=0?"+":"")+(x*100).toFixed(1)+"%";
-function setH(id,h){document.getElementById(id).textContent=h.sat?"Gerçekçi aralık dışında":pct(h.x)}
+// Port of scripts/buy_vs_rent.py v3.1 (no income mode). Keep in sync with the Python engine.
+const D={term:10,realNormal:.02,cycle:1.33,neverClose:5,realGrowth:.01,dep:.005,own:.01,buyTx:.06,sellTx:.04,alloc:.005,cgt:.20,benchmark:.07};
+function annuity(l,r,n){if(n<=0)return 0;if(r===0)return l/n;return l*r/(1-Math.pow(1+r,-n))}
+function paths(a,n){const an=Math.pow(1+a.mm,12)-1,r0=(1+an)/(1+a.inflNow)-1,infl=[],real=[];
+ for(let y=1;y<=a.hold;y++){let f=n===null?0:(n<=1?1:Math.min(1,(y-1)/(n-1)));infl.push(a.inflNow+(a.inflLong-a.inflNow)*f);real.push(r0+(D.realNormal-r0)*f)}
+ return{infl,real,r0}}
+function simulate(a,infl,real,refiYear,sUsd,prp){
+ let monthsLeft=a.term*12,bal=a.price*(1-a.down),rate=a.mm,pmt=annuity(bal,rate,monthsLeft),P=1,house=a.price;
+ const prNow=a.price/(a.rent*12),g1=D.realGrowth-Math.log(prNow/prp.t)/prp.c;
+ const fx=Math.pow(1+a.fxGap,1/a.hold)-1,s=(1+sUsd)*(1+fx)-1;
+ let renterP=a.price*(a.down+D.buyTx),refi=null;
+ for(let y=1;y<=a.hold;y++){
+  if(refiYear===y&&monthsLeft>0){const nom=(1+real[y-1])*(1+infl[y-1])-1,nr=Math.pow(1+nom,1/12)-1;
+   if(nr<rate){const fee=(monthsLeft>36?.02:.01)+D.alloc;bal*=1+fee;rate=nr;pmt=annuity(bal,rate,monthsLeft);refi={y,nom}}}
+  const mp=Math.pow(1+infl[y-1],1/12);let mort=0;
+  for(let m=0;m<12;m++){P*=mp;if(monthsLeft>0){bal=bal*(1+rate)-pmt;monthsLeft--;mort+=pmt/P}}
+  const own=D.own*house,g=(y<=prp.c?g1:D.realGrowth)-D.dep;house*=1+g;
+  const rentY=a.rent*12*Math.pow(1+D.realGrowth-D.dep,y-1),cost=mort+own;
+  renterP=renterP*(1+s)+(cost-rentY)}
+ const balReal=Math.max(bal,0)/P,sale=house*(1-D.sellTx);let tax=0;
+ if(a.hold<5)tax=D.cgt*Math.max(0,sale-a.price*(1+D.buyTx));
+ return{buyer:sale-balReal-tax,renter:renterP,refi}}
+function bestRefi(a,infl,real,prp){let by=null;const b=simulate(a,infl,real,null,a.stock,prp);let bv=b.buyer-b.renter;
+ for(let y=2;y<=Math.min(a.term,a.hold);y++){const r=simulate(a,infl,real,y,a.stock,prp);if(!r.refi)continue;const v=r.buyer-r.renter;if(v>bv+1e-6){bv=v;by=y}}return by}
+function hurdle(a,infl,real,ry,mult,prp){const f=s=>{const r=simulate(a,infl,real,ry,s,prp);return r.renter-mult*r.buyer};
+ let lo=-.5,hi=3;if(f(lo)>=0)return{x:lo,sat:true};if(f(hi)<=0)return{x:hi,sat:true};
+ for(let i=0;i<60;i++){const m=(lo+hi)/2;if(f(m)<0)lo=m;else hi=m}const x=(lo+hi)/2;return{x,sat:x<=-.30||x>=.40}}
+// Oranın hedefi: faiz normalleşirse segment × katsayı (data/pr_cycle.json), normalleşmezse segment.
+function runScenario(a,n){const prp=n===null?{t:a.prSeg,c:D.neverClose}:{t:a.prSeg*D.cycle,c:Math.max(1,n)};
+ const{infl,real,r0}=paths(a,n),ry=bestRefi(a,infl,real,prp),res=simulate(a,infl,real,ry,a.stock,prp);
+ return{n,ry,res,r0,h:[1,1.15,1.35].map(m=>hurdle(a,infl,real,ry,m,prp)),verdict:res.buyer>=res.renter?"AL":"KİRALA"}}
+
+
+const T={
+tr:{title:"🏠 Ev Almak mı, Kirada Kalıp Yatırım mı?",sub:"Model v3.0 · Sabit TL kredi, normale dönüş ve eşik getiri. Tüm tutarlar bugünün TL'siyle.",
+ g_home:"Ev ve kira",g_loan:"Kredi",g_macro:"Ekonomi",price:"Konut fiyatı",rent:"Emsal aylık kira",prn:"Benzer evlerin fiyat/kira oranı (segment)",down:"Peşinat",mort:"Aylık kredi faizi (banka)",hold:"Vade = elde tutma",
+ inow:"Bugünkü yıllık enflasyon (TÜİK)",ilong:"Uzun vadeli enflasyon (tahvil)",fx:"TL reel kur sapması",stock:"S&P dolar reel getiri (servet için)",
+ yr:"yıl",mo:"ay",perMo:"/ay",strong:"güçlü",weak:"zayıf",noGap:"sapma yok",
+ sc:n=>n===null?"Hiç normale dönmez":"Faiz "+n+". yılda normale döner",scShort:n=>n===null?"hiç":n+". yıl",main:"Ana senaryo",
+ buyer:"Alıcı",renter:"Kiracı",RENT:"KİRALA",BUY:"AL",TIE:"BERABERE",refi:y=>y?"Refinansman: "+y+". yıl":"Refinansman yok",hz:"Eşik",
+ heroAll:(n,v)=>"4 senaryonun 4'ünde "+v,heroMix:(n,v)=>"4 senaryonun "+n+"'ünde "+v+", karar normalleşme hızına bağlı",
+ heroP:(h,b)=>"Ana senaryoda kiracının alıcıyı yakalaması için S&P'nin dolar bazında yılda "+h+" reel getirmesi gerekiyor. Tarihsel referans ~"+b+".",
+ heroPsatHi:"Ana senaryoda kiracının gerçekçi bir getiriyle alıcıyı yakalaması mümkün değil.",heroPsatLo:"Ana senaryoda kiracı negatif getiriyle bile önde.",
+ heroBig:"gereken S&P $ reel",out:"aralık dışı",
+ scale:"Eşik nasıl okunur (S&P dolar reel getiri)",lo:b=>"< "+b+" · kiracı rahat kazanır",md:(a,b)=>a+"–"+b+" · belirsiz",hi:b=>"> "+b+" · almak mantıklı",
+ h1:"Alıcıyla eşitlenmek için",h2:"Alıcıdan %15 önde olmak için",h3:"Alıcıdan %35 önde olmak için",
+ pmt:"Aylık taksit",fixed:"sabit",start:"Başlangıç parası",pr:"Fiyat/kira",normal:"benzerleri",exp:"pahalı",chp:"ucuz",nrm:"normal",r0:"Bugünkü reel kredi faizi",
+ foot:s=>"Servetler S&P dolar bazında "+s+" reel varsayımıyla, bugünün TL'siyle. Alım %6, satış %4, sahiplik %1/yıl, yıpranma %0,5/yıl, reel büyüme %1.",
+ note:"<b>Nasıl çalışır:</b> Ev fiyatı, fiyat/kira oranının faizle birlikte hedefine gitmesiyle (benzer evlerin oranı × faiz normalleşirse 1,33; ilanın benzerlerine göre fazlası geri gelmez), kredi bankanın sabit TL taksidiyle, enflasyon ve reel faiz N yılda normale dönerek hesaplanır. Her senaryoda en iyi refinansman yılı seçilir. Eşik, kiracının alıcıyı yakalaması için gereken S&P dolar reel getirisidir; tahmin değil, çözümdür. Senaryo analizi; tahmin veya yatırım tavsiyesi değildir.",
+ src:"Kaynak kodu · GitHub",loc:"tr-TR",sum:"Sonuç",sumr:"Ana senaryo · faiz 5. yılda normale döner",tbl:"Senaryolar",tblr:"Bugünün TL'siyle · faizin normale dönüş hızına göre",k1:"Servet farkı",k1d:b=>"",k2:"Alıcı serveti",k3:"Kiracı serveti",k3d:s=>"bugünün TL'siyle · S&P "+s+" reel",k4:"Aylık taksit",k4d:m=>"sabit, "+m+" ay",diffB:d=>"Alıcı "+d+" önde",diffR:d=>"Kiracı "+d+" önde",hd:"S&P dolar reel, yıllık",rowB:"Alıcı serveti",rowR:"Kiracı serveti",rowV:"Karar",rowRf:"Refinansman",rowH:"Eşik getiri",row15:"+%15 önde için",row35:"+%35 önde için",tagm:"ANA",none:"yok"},
+en:{title:"🏠 Buy a Home or Rent and Invest?",sub:"Model v3.0 · Fixed TL mortgage, mean reversion and hurdle returns. All amounts in today's TL.",
+ g_home:"Home and rent",g_loan:"Mortgage",g_macro:"Economy",price:"Home price",rent:"Comparable monthly rent",prn:"Similar homes' price/rent ratio (segment)",down:"Down payment",mort:"Monthly mortgage rate (bank)",hold:"Term = holding period",
+ inow:"Current annual inflation (TÜİK)",ilong:"Long-run inflation (bond market)",fx:"TL real exchange-rate gap",stock:"S&P USD real return (for wealth)",
+ yr:"yrs",mo:"mo",perMo:"/mo",strong:"strong",weak:"weak",noGap:"no gap",
+ sc:n=>n===null?"Rates never normalize":"Rates normalize in year "+n,scShort:n=>n===null?"never":"year "+n,main:"Main scenario",
+ buyer:"Buyer",renter:"Renter",RENT:"RENT",BUY:"BUY",TIE:"TIE",refi:y=>y?"Refinance: year "+y:"No refinance",hz:"Hurdle",
+ heroAll:(n,v)=>v+" in 4 of 4 scenarios",heroMix:(n,v)=>v+" in "+n+" of 4 scenarios; depends on how fast rates normalize",
+ heroP:(h,b)=>"In the main scenario the renter needs the S&P to return "+h+" real per year in USD to catch up with the buyer. Historical reference ~"+b+".",
+ heroPsatHi:"In the main scenario no realistic return lets the renter catch up.",heroPsatLo:"In the main scenario the renter is ahead even with negative returns.",
+ heroBig:"required S&P USD real",out:"out of range",
+ scale:"How to read the hurdle (S&P USD real return)",lo:b=>"< "+b+" · renter wins comfortably",md:(a,b)=>a+"–"+b+" · uncertain",hi:b=>"> "+b+" · buying makes sense",
+ h1:"To tie with the buyer",h2:"To be 15% ahead of the buyer",h3:"To be 35% ahead of the buyer",
+ pmt:"Monthly payment",fixed:"fixed",start:"Starting money",pr:"Price/rent",normal:"similar homes",exp:"expensive",chp:"cheap",nrm:"fair",r0:"Today's real mortgage rate",
+ foot:s=>"Wealth assumes "+s+" S&P USD real return, in today's TL. Buying 6%, selling 4%, ownership 1%/yr, ageing 0.5%/yr, real growth 1%.",
+ note:"<b>How it works:</b> The home price follows the price/rent ratio moving to its target together with rates (similar homes' ratio × 1.33 if rates normalize; a listing's premium over similar homes is never earned back); the mortgage is a fixed TL instalment; inflation and the real rate revert to normal in N years. The best refinance year is chosen in each scenario. The hurdle is the S&P USD real return the renter needs to catch up with the buyer: solved, not forecast. Scenario analysis; not a forecast or investment advice.",
+ src:"Source code · GitHub",loc:"en-US",sum:"Result",sumr:"Main scenario · rates normalize in year 5",tbl:"Scenarios",tblr:"In today's TL · by how fast rates normalize",k1:"Wealth gap",k1d:b=>"",k2:"Buyer wealth",k3:"Renter wealth",k3d:s=>"in today's TL · S&P "+s+" real",k4:"Monthly payment",k4d:m=>"fixed, "+m+" months",diffB:d=>"Buyer ahead by "+d,diffR:d=>"Renter ahead by "+d,hd:"S&P USD real, annual",rowB:"Buyer wealth",rowR:"Renter wealth",rowV:"Verdict",rowRf:"Refinance",rowH:"Hurdle return",row15:"To be 15% ahead",row35:"To be 35% ahead",tagm:"MAIN",none:"none"}};
+let L="tr";try{const s=localStorage.getItem("bvr_lang");if(s==="en"||s==="tr")L=s}catch(e){}
+const $=id=>document.getElementById(id);
+const nf=(x,d)=>x.toLocaleString(T[L].loc,{minimumFractionDigits:d,maximumFractionDigits:d});
+const tl=n=>nf(Math.round(n),0)+" TL";
+const mn=n=>nf(n/1e6,1)+"M";
+const pc=(x,d=1)=>(x<0?"-":"")+(L==="tr"?"%"+nf(Math.abs(x*100),d):nf(Math.abs(x*100),d)+"%");
+const hc=h=>h.sat?T[L].out:pc(h.x);
+const _band=h=>h.sat?(h.x>=.40?"hi":"lo"):(h.x<D.benchmark-.02?"lo":h.x<=D.benchmark?"md":"hi");
+function setText(){const t=T[L];document.documentElement.lang=L;document.title=L==="tr"?"Ev Al vs Kirada Kal — Playground":"Buy vs Rent in Türkiye — Playground";
+ [["t_title","title"],["t_sub","sub"],["g_home","g_home"],["g_loan","g_loan"],["g_macro","g_macro"],["l_price","price"],["l_rent","rent"],["l_prn","prn"],["l_down","down"],["l_mort","mort"],["l_hold","hold"],["l_inow","inow"],["l_ilong","ilong"],["l_fx","fx"],["l_stock","stock"],["t_sum","sum"],["t_sumr","sumr"],["t_tbl","tbl"],["t_tblr","tblr"],["k1l","k1"],["k2l","k2"],["k3l","k3"],["k4l","k4"],["t_src","src"]].forEach(([id,k])=>$(id).textContent=t[k]);
+ $("t_note").innerHTML=t.note;$("lang_tr").className=L==="tr"?"on":"";$("lang_en").className=L==="en"?"on":"";}
 function render(){
- const price=+priceEl.value,rent=+rentEl.value,down=+downEl.value/100,hold=+holdEl.value,stock=+stockEl.value/100;
- const monthlyMortgage=+mortgageEl.value/100;
- const annualNominal=Math.pow(1+monthlyMortgage,12)-1;
- const mortgageReal=(1+annualNominal)/(1+F.expectedInflation)-1;
- priceV.textContent=tl(price);rentV.textContent=tl(rent);downV.textContent="%"+downEl.value;holdV.textContent=hold+" yıl";stockV.textContent="TÜFE + %"+(+stockEl.value).toFixed(1);
- mortgageV.textContent="%"+(+mortgageEl.value).toFixed(2)+"/ay";
- pr.textContent=(price/(rent*12)).toFixed(1)+" yıl";
- const t=hurdle(price,rent,down,hold,1,mortgageReal),p15=hurdle(price,rent,down,hold,1.15,mortgageReal),p35=hurdle(price,rent,down,hold,1.35,mortgageReal);
- setH("tie",t);setH("plus15",p15);setH("plus35",p35);
- const s=sim(price,rent,down,hold,stock,mortgageReal),d=s.rent-s.buy;
- buyW.textContent=tl(s.buy);rentW.textContent=tl(s.rent);diff.textContent=(d>=0?"+":"-")+tl(Math.abs(d));payment.textContent=tl(s.first);
- if(d>=0){verdict.className="verdict good";verdict.textContent="📈 Kirada kal + yatırım "+tl(d)+" önde";}
- else{verdict.className="verdict warn";verdict.textContent="🏠 Ev almak "+tl(-d)+" önde";}
- if(!t.sat){const a0=(t.x-F.benchmark)*100,a15=(p15.x-F.benchmark)*100,a35=(p35.x-F.benchmark)*100;gap.innerHTML="<b>S&P benchmark: TÜFE + %7,8.</b> Gerekli ekstra reel performans → Eşitlenme: <b>"+(a0>=0?"+":"")+a0.toFixed(1)+" puan</b> · %15 geçmek: <b>"+(a15>=0?"+":"")+a15.toFixed(1)+" puan</b> · %35 geçmek: <b>"+(a35>=0?"+":"")+a35.toFixed(1)+" puan</b>.";}
- else gap.textContent="Eşitlenme eşiği modelin gerçekçi getiri aralığının dışında.";
- const planText=s.plan.year ? (s.plan.year+". yılda yaklaşık reel %"+(s.plan.rate*100).toFixed(1)+" refinansman") : "refinansman ekonomik değil";
- modelInfo.innerHTML="<strong>Model:</strong> Aylık kredi %"+(+mortgageEl.value).toFixed(2)+" → reel yıllık %"+(mortgageReal*100).toFixed(1)+" · "+planText+" · P/R normalizasyonu · Alım/satım %2/%4";
+ const t=T[L],a={price:+$("price").value,rent:+$("rent").value,down:+$("down").value/100,mm:+$("mortgage").value/100,term:+$("hold").value,hold:+$("hold").value,
+  inflNow:+$("inow").value/100,inflLong:+$("ilong").value/100,prSeg:+$("prn").value,fxGap:+$("fx").value/100,stock:+$("stock").value/100};
+ $("priceV").textContent=tl(a.price);$("rentV").textContent=tl(a.rent)+t.perMo;$("prnV").textContent=nf(a.prSeg,1)+" "+t.yr;
+ $("downV").textContent=pc(a.down,0);$("mortgageV").textContent=pc(a.mm,2)+t.perMo;$("holdV").textContent=a.hold+" "+t.yr;
+ $("inowV").textContent=pc(a.inflNow,0);$("ilongV").textContent=pc(a.inflLong,0);
+ $("fxV").textContent=a.fxGap>0?"TL "+pc(a.fxGap,0)+" "+t.strong:(a.fxGap<0?"TL "+pc(-a.fxGap,0)+" "+t.weak:t.noGap);
+ $("stockV").textContent=pc(a.stock,1);
+ const rs=[2,5,8,null].map(n=>runScenario(a,n)),main=rs[1];
+ const nr=rs.filter(r=>r.verdict==="KİRALA").length,nb=4-nr,maj=nr>=nb?"RENT":"BUY";
+ const chip=(cls,txt)=>{$("vChip").className="chip "+cls;$("vChip").innerHTML="<i></i>"+txt};
+ const mainD=main.res.buyer-main.res.renter,mainLo=Math.min(main.res.buyer,main.res.renter),mainM=mainLo>0?Math.abs(mainD)/mainLo:0;
+ $("vH").textContent=mainM<.01?t.TIE:(mainD>=0?t.BUY:t.RENT);
+ chip(nr===4?"rent":nb===4?"buy":"mix",(nr===4||nb===4)?t.heroAll(4,t[maj]):t.heroMix(Math.max(nr,nb),t[maj]));
+ const mh=main.h[0];
+ $("vP").textContent=mh.sat?(mh.x>=.40?t.heroPsatHi:t.heroPsatLo):t.heroP(pc(mh.x),pc(D.benchmark,0));
+ const pmt=annuity(a.price*(1-a.down),a.mm,a.term*12);
+ $("k1").textContent=mn(Math.abs(mainD));
+ $("k2").textContent=mn(main.res.buyer);$("k3").textContent=mn(main.res.renter);
+ const dd=mainD>=0?t.diffB(pc(mainM,0)):t.diffR(pc(mainM,0));
+ $("k1d").textContent=dd;$("k1d").className="d "+(mainD>=0?"neg":"pos");$("k2d").textContent=L==="tr"?"bugünün TL'siyle":"in today's TL";$("k3d").textContent=t.k3d(pc(a.stock,1));
+ $("k4").textContent=tl(pmt);$("k4d").textContent=t.k4d(a.term*12);
+ const td=(r,i,v,cls="")=>"<td class='"+(cls+(i===1?" m":"")).trim()+"'>"+v+"</td>";
+ const vb=r=>{const d=r.res.buyer-r.res.renter,lo=Math.min(r.res.buyer,r.res.renter),m=lo>0?Math.abs(d)/lo:0;
+  return m<.01?"<span class='chip mix'><i></i>"+t.TIE+"</span>":"<span class='chip "+(d>=0?"buy":"rent")+"'><i></i>"+(d>=0?t.BUY:t.RENT)+" +"+pc(m,0)+"</span>"};
+ const row=(lab,f,cls="",rc="")=>"<tr class='"+rc+"'><td>"+lab+"</td>"+rs.map((r,i)=>td(r,i,f(r),typeof cls==="function"?cls(r):cls)).join("")+"</tr>";
+ $("scs").innerHTML="<thead><tr><th>"+(L==="tr"?"Normale dönüş":"Normalizes")+"</th>"+rs.map((r,i)=>"<th class='"+(i===1?"m":"")+"'>"+t.scShort(r.n)+(i===1?"<span class='tagm'>"+t.tagm+"</span>":"")+"</th>").join("")+"</tr></thead><tbody>"+
+  row(t.rowV,vb)+row(t.rowB,r=>mn(r.res.buyer),r=>r.res.buyer>=r.res.renter?"pos":"")+row(t.rowR,r=>mn(r.res.renter),r=>r.res.renter>r.res.buyer?"pos":"")+
+  row(t.rowH,r=>hc(r.h[0]))+row(t.row15,r=>hc(r.h[1]),"","sub")+row(t.row35,r=>hc(r.h[2]),"","sub")+row(t.rowRf,r=>r.ry?t.scShort(r.ry):t.none,"","sub")+"</tbody>";
+ const pr=a.price/(a.rent*12);
+ $("info").innerHTML="<b>"+t.start+":</b> "+tl(a.price*(a.down+D.buyTx))+" · <b>"+t.pr+":</b> "+nf(pr,1)+" "+t.yr+" ("+t.normal+" "+nf(a.prSeg,1)+" → "+(pr>a.prSeg*1.03?pc(pr/a.prSeg-1)+" "+t.exp:pr<a.prSeg*.97?pc(1-pr/a.prSeg)+" "+t.chp:t.nrm)+") · <b>"+t.r0+":</b> "+pc(main.r0)+" → "+pc(D.realNormal)+
+  "<br>"+t.foot(pc(a.stock,1));
 }
-const priceEl=document.getElementById("price"),rentEl=document.getElementById("rent"),downEl=document.getElementById("down"),mortgageEl=document.getElementById("mortgage"),holdEl=document.getElementById("hold"),stockEl=document.getElementById("stock");
-["price","rent","down","mortgage","hold","stock"].forEach(id=>document.getElementById(id).addEventListener("input",render));render();
+function setLang(l){L=l;try{localStorage.setItem("bvr_lang",l)}catch(e){}setText();render()}
+$("lang_tr").onclick=()=>setLang("tr");$("lang_en").onclick=()=>setLang("en");
+["price","rent","prn","down","mortgage","hold","inow","ilong","fx","stock"].forEach(id=>$(id).addEventListener("input",render));
+setText();render();
 </script></body></html>

@@ -1,34 +1,41 @@
 #!/usr/bin/env python3
-"""Rough market rent of one home from rental listings: simple, explainable comps.
+"""Rough market rent of one home from rental listings, with locally measured factors.
 
-Even when no listing matches the target one-to-one, the listings show what
-raises or lowers rent. Each comparable listing is moved to the target's
-features with fixed, rounded factors, then the median is taken. The factors
-were measured on 205 Kağıthane rental listings (Emlakjet + Hepsiemlak,
-Dec 2026; robust regression with a fixed effect per mahalle, so a factor
-compares homes within the same mahalle) and rounded on purpose.
+Listings rarely match the target one-to-one, but they show what raises or
+lowers rent. For every feature where a comparable listing differs from the
+target (building age, furnishing, elevator, parking, floor type), the script
+measures that feature's price difference from nearby listings that differ
+in that feature and are alike in the others:
 
-  Building age (vs 6-15 years):  0-5 +5% | 16+ -15%
-  Furnished (eşyalı):            +20%
-  Parking or site/residence:     +10%
-  Elevator:                      +5%
-  Floor (vs a normal mid floor): kot/bodrum -15% | bahçe -10% | giriş -5% | çatı -5%
-  Size:                          rent grows with (net m²)^0.5,
-                                 i.e. 10% bigger -> about 5% more rent
+  e.g. target has an elevator, a comparable does not -> find listings in the
+  same mahalle that are alike except for the elevator, compare their rent per
+  size, get e.g. +7%, and add it to the comparable.
 
-Which listings are used (decided automatically):
-  1. Same mahalle, same room count: if 5 or more remain, use only these.
-  2. Fewer than 5: add the neighbouring mahalleler (--neighbors), each
-     scaled by a location factor = target mahalle ÷ neighbour, from the
-     median rent per m² of all their listings (needs >= 3 listings in each).
-  3. Target mahalle has fewer than 3 listings of any kind: no location factor
-     can be measured; neighbours are used as they are and this is flagged.
-  Listings whose adjusted rent is more than 30% from the median are dropped
-  as outliers, then the median is recomputed.
+Where it looks for those pairs, in order:
+  1. the target's mahalle, matching on all other features;
+  2. the mahalle plus the neighbouring mahalleler (--neighbors);
+  3. all listings given;
+  then the same three with a looser match (only building age group).
+  A few pairs are noisy, so the measured difference is blended with a default
+  in proportion to the number of pairs (n pairs vs 4 for the default): with 2
+  pairs the local figure counts one third, with 12 pairs three quarters.
+  Defaults (from 205 Kağıthane listings): age 0-5 +5% / 16+ -15% (vs 6-15),
+  furnished +20%, parking/site +10%, elevator +5%, kot -15%, bahçe -10%,
+  giriş/çatı -5%. With no pairs at all the default is used and flagged.
+Unknown fields of a comparable (e.g. a list page that does not show the
+elevator) take the most common known value in its mahalle.
+Size is always adjusted with rent ∝ (net m²)^0.5.
 
-Input  --comps FILE   JSON list of listings: rent, mahalle, rooms, net (or gross),
-                      age, furnished, elevator, parking, site, floor, url.
-                      Listing-site text ("6-10", "Eşyalı", "Kot 1", "Var") is fine.
+Which comparables: same mahalle and room count if there are at least 5;
+otherwise neighbours are added, scaled by the mahalle-to-mahalle ratio of
+median rent per m² (needs >= 3 listings in each). Each comparable is moved to
+the target; the median is taken; comps more than 30% from it are dropped.
+A sale listing sold furnished is priced unfurnished (furniture is separate).
+
+Input  --comps FILE   JSON list: rent, mahalle, rooms, net (or gross), age,
+                      furnished, elevator, parking (or site), floor, url.
+                      Listing-site text ("6-10", "Eşyalı", "Kot 1", "Var") is
+                      fine. Leave a field out when unknown: unknown is not "no".
        --target JSON  the home (same fields, no rent); or @file.
        --neighbors    comma-separated neighbouring mahalleler, nearest first.
 """
@@ -37,12 +44,21 @@ import json
 import re
 import statistics as st
 
-AGE_F = {"0-5": 1.05, "6-10": 1.00, "11-15": 1.00, "16-20": 0.85, "21+": 0.85}
-FLOOR_F = {"ara": 1.00, "kot": 0.85, "giris": 0.95, "bahce": 0.90, "cati": 0.95}
-F_FURN, F_ELEV, F_PARK, SIZE_EXP = 1.20, 1.05, 1.10, 0.5
-MIN_SAME, MIN_LOC, OUTLIER = 5, 3, 0.30
+FEATURES = ["age", "furnished", "elevator", "parking", "floor"]
+LABEL = {"age": "bina yaşı", "furnished": "eşya", "elevator": "asansör",
+         "parking": "otopark/site", "floor": "kat"}
+DEFAULT = {"age": {"new": 1.05, "mid": 1.00, "old": 0.85},
+           "furnished": {True: 1.20, False: 1.00},
+           "elevator": {True: 1.05, False: 1.00},
+           "parking": {True: 1.10, False: 1.00},
+           "floor": {"ara": 1.00, "kot": 0.85, "bahce": 0.90, "giris": 0.95, "cati": 0.95}}
+VAL_TR = {"new": "0–5 yaş", "mid": "6–15 yaş", "old": "16+ yaş", True: "var", False: "yok",
+          "ara": "ara kat", "kot": "kot", "bahce": "bahçe katı", "giris": "giriş", "cati": "çatı"}
+SIZE_EXP, MIN_SAME, MIN_LOC, OUTLIER, MIN_PAIRS, PRIOR_N = 0.5, 5, 3, 0.30, 2, 4
+CAP = (0.70, 1.50)
 
 
+# ---------- parsing ----------
 def num(x):
     if x is None or isinstance(x, bool):
         return None
@@ -52,30 +68,33 @@ def num(x):
     return float(m.group().replace(",", ".")) if m else None
 
 
-def age_band(x):
+def age_group(x):
     s = str(x if x is not None else "").lower()
     if not s:
         return None
     if "üzeri" in s or "+" in s:
-        return "21+"
-    nums = [float(v) for v in re.findall(r"\d+", s)]
-    if not nums:
+        return "old"
+    n = [float(v) for v in re.findall(r"\d+", s)]
+    if not n:
         return None
-    n = sum(nums[:2]) / len(nums[:2])
-    return "0-5" if n <= 5 else "6-10" if n <= 10 else "11-15" if n <= 15 else \
-        "16-20" if n <= 20 else "21+"
+    a = sum(n[:2]) / len(n[:2])
+    return "new" if a <= 5 else "mid" if a <= 15 else "old"
 
 
-def yes(x):
+def tri(x):
+    """True / False / None (unknown)."""
     if isinstance(x, bool):
         return x
     s = str(x if x is not None else "").strip().lower()
-    return bool(s) and not s.startswith(("yok", "hayır", "hayir", "eşyasız", "esyasiz",
-                                         "false", "0", "bilinmiyor"))
+    if not s or s in ("bilinmiyor", "belirtilmemiş", "null", "none"):
+        return None
+    return not s.startswith(("yok", "hayır", "hayir", "eşyasız", "esyasiz", "false", "0"))
 
 
 def floor_type(x):
-    s = str(x if x is not None else "").lower()
+    if x is None or x == "":
+        return None
+    s = str(x).lower()
     if "kot" in s or "bodrum" in s or s.startswith("-"):
         return "kot"
     if "bahçe" in s or "bahce" in s:
@@ -89,28 +108,94 @@ def floor_type(x):
 
 def norm(r):
     net = num(r.get("net")) or ((num(r.get("gross")) or 0) * 0.85) or None
+    park = tri(r.get("parking"))
+    site = tri(r.get("site"))
+    if park is None and site:
+        park = True
     return {"rent": num(r.get("rent")), "mahalle": (r.get("mahalle") or "").strip(),
             "rooms": str(r.get("rooms") or "").replace(" ", ""), "net": net,
-            "age": age_band(r.get("age")) or "6-10", "furnished": yes(r.get("furnished")),
-            "elevator": yes(r.get("elevator")),
-            "parking": yes(r.get("parking")) or yes(r.get("site")),
+            "age": age_group(r.get("age")), "furnished": tri(r.get("furnished")),
+            "elevator": tri(r.get("elevator")), "parking": park,
             "floor": floor_type(r.get("floor")), "url": r.get("url", ""), "id": r.get("id", "")}
-
-
-def factor(h):
-    return (AGE_F[h["age"]] * FLOOR_F[h["floor"]] * (F_FURN if h["furnished"] else 1)
-            * (F_ELEV if h["elevator"] else 1) * (F_PARK if h["parking"] else 1)
-            * h["net"] ** SIZE_EXP)
 
 
 def dedupe(rows):
     seen, out = set(), []
     for r in rows:
         k = (r["mahalle"], round(r["rent"] or 0), round(r["net"] or 0))
-        if r["rent"] and r["net"] and k not in seen:
+        if r["rent"] and r["net"] and r["rent"] > 3000 and k not in seen:
             seen.add(k)
             out.append(r)
     return out
+
+
+def size_norm(r):
+    return r["rent"] / r["net"] ** SIZE_EXP
+
+
+# ---------- local feature premiums ----------
+class Premiums:
+    def __init__(self, rows, target, neighbors):
+        m = target["mahalle"]
+        self.levels = [("aynı mahalle", [r for r in rows if r["mahalle"] == m]),
+                       ("mahalle + yan mahalleler",
+                        [r for r in rows if r["mahalle"] in [m] + neighbors]),
+                       ("tüm veri", rows)]
+        self.cache = {}
+
+    def _ratio(self, pool, f, a, b, strict):
+        others = [g for g in FEATURES if g != f] if strict else ["age"] if f != "age" else []
+        groups = {}
+        for r in pool:
+            if r[f] not in (a, b) or any(r[g] is None for g in others):
+                continue
+            groups.setdefault(tuple(r[g] for g in others), {a: [], b: []})[r[f]].append(size_norm(r))
+        ratios, pairs = [], 0
+        for g in groups.values():
+            if g[a] and g[b]:
+                w = min(len(g[a]), len(g[b]))
+                ratios += [st.median(g[b]) / st.median(g[a])] * w
+                pairs += w
+        if pairs < MIN_PAIRS:
+            return None
+        return min(max(st.median(ratios), CAP[0]), CAP[1]), pairs
+
+    def get(self, f, a, b):
+        """Multiplier that moves a listing from value a to value b of feature f."""
+        key = (f, a, b)
+        if key not in self.cache:
+            found = None
+            for strict in (True, False):
+                for name, pool in self.levels:
+                    res = self._ratio(pool, f, a, b, strict)
+                    if res:
+                        found = (res[0], "%s, %d eşleşme%s" % (name, res[1],
+                                                              "" if strict else ", gevşek"))
+                        break
+                if found:
+                    break
+            d = DEFAULT[f][b] / DEFAULT[f][a]
+            if found:
+                n = int(found[1].split(", ")[1].split()[0])
+                import math
+                k = math.exp((n * math.log(found[0]) + PRIOR_N * math.log(d)) / (n + PRIOR_N))
+                found = (k, found[1] + "; yerel %+.0f%%, varsayılan %+.0f%%" % (
+                    (found[0] - 1) * 100, (d - 1) * 100))
+            else:
+                found = (d, "varsayılan (yakında eşleşme yok)")
+            self.cache[key] = found
+        return self.cache[key]
+
+
+def move(c, t, P):
+    mult, steps = (t["net"] / c["net"]) ** SIZE_EXP, []
+    for f in FEATURES:
+        if c[f] is None or t[f] is None or c[f] == t[f]:
+            continue
+        k, src = P.get(f, c[f], t[f])
+        mult *= k
+        steps.append((f, c[f], t[f], k, src))
+    return c["rent"] * mult, steps
 
 
 def rent_per_m2(rows, mah):
@@ -118,11 +203,31 @@ def rent_per_m2(rows, mah):
     return (st.median(v), len(v)) if v else (None, 0)
 
 
+def fill_unknown(rows):
+    """Unknown field -> the most common known value in the same mahalle."""
+    filled = 0
+    for f in FEATURES:
+        by_m = {}
+        for r in rows:
+            if r[f] is not None:
+                by_m.setdefault(r["mahalle"], []).append(r[f])
+        for r in rows:
+            if r[f] is None and by_m.get(r["mahalle"]):
+                vals = by_m[r["mahalle"]]
+                r[f] = max(set(vals), key=vals.count)
+                filled += 1
+    return filled
+
+
 def estimate(rows, t, neighbors):
     rows = dedupe(rows)
-    ft = factor(t)
+    fill_unknown(rows)
+    P = Premiums(rows, t, neighbors)
     same = [r for r in rows if r["mahalle"] == t["mahalle"] and r["rooms"] == t["rooms"]]
-    used = [(r, r["rent"] * ft / factor(r), 1.0, "aynı mahalle") for r in same]
+    used = []
+    for r in same:
+        adj, steps = move(r, t, P)
+        used.append([r, adj, steps, 1.0])
     notes = []
     if len(same) < MIN_SAME:
         loc_t, n_t = rent_per_m2(rows, t["mahalle"])
@@ -130,23 +235,25 @@ def estimate(rows, t, neighbors):
             loc_n, n_n = rent_per_m2(rows, nb)
             if not n_n:
                 continue
-            if n_t >= MIN_LOC and n_n >= MIN_LOC:
-                lf = loc_t / loc_n
-            else:
-                lf = 1.0
+            lf = loc_t / loc_n if (n_t >= MIN_LOC and n_n >= MIN_LOC) else 1.0
+            if lf == 1.0:
                 notes.append("%s ile konum farkı ölçülemedi (az ilan), düzeltmesiz kullanıldı" % nb)
-            used += [(r, r["rent"] * ft / factor(r) * lf, lf, nb)
-                     for r in rows if r["mahalle"] == nb and r["rooms"] == t["rooms"]]
+            for r in rows:
+                if r["mahalle"] == nb and r["rooms"] == t["rooms"]:
+                    adj, steps = move(r, t, P)
+                    used.append([r, adj * lf, steps, lf])
             if len(used) >= 2 * MIN_SAME:
                 break
         rule = "aynı mahallede %d ilan (<%d): yan mahalleler eklendi" % (len(same), MIN_SAME)
     else:
-        rule = "aynı mahallede %d ilan: sadece bunlar kullanıldı" % len(same)
+        rule = "aynı mahallede %d ilan" % len(same)
     if not used:
         raise SystemExit("HATA: hedef ya da yan mahallelerde aynı oda sayısında ilan yok.")
     med = st.median(u[1] for u in used)
-    kept = [u for u in used if abs(u[1] / med - 1) <= OUTLIER]
-    return st.median(u[1] for u in kept), rule, used, kept, notes
+    for u in used:
+        u.append(abs(u[1] / med - 1) <= OUTLIER)
+    kept = [u for u in used if u[4]]
+    return st.median(u[1] for u in kept), rule, used, kept, notes, P
 
 
 def main():
@@ -160,38 +267,48 @@ def main():
     rows = [norm(r) for r in json.load(open(a.comps, encoding="utf-8"))]
     tj = open(a.target[1:], encoding="utf-8").read() if a.target.startswith("@") else a.target
     t = norm(json.loads(tj))
+    notes0 = []
     if t["furnished"]:
-        # A sale listing sold with furniture is still valued as a home: the
-        # furniture is a separate, fast-depreciating asset, and most buyers
-        # move in with their own. Price the rent unfurnished.
         t["furnished"] = False
-        print("not: hedef ev eşyalı satılıyor; kira eşyasız olarak hesaplandı "
-              "(eşyalar ayrı bir değer, evin kira karşılığına dahil edilmez).")
+        notes0.append("hedef ev eşyalı satılıyor; kira eşyasız hesaplandı "
+                      "(eşyalar ayrı bir değer, evin kira karşılığına dahil edilmez)")
+    for f, d in (("age", "mid"), ("furnished", False), ("elevator", False),
+                 ("parking", False), ("floor", "ara")):
+        if t[f] is None:
+            t[f] = d
+            notes0.append("hedefin %s bilgisi yok, '%s' varsayıldı" % (LABEL[f], VAL_TR[d]))
     nbs = [n.strip() for n in a.neighbors.split(",") if n.strip()]
-    est, rule, used, kept, notes = estimate(rows, t, nbs)
-    f = lambda v: f"{v:,.0f}".replace(",", ".")
-    src = "Kira emsal yöntemi (scripts/rent_estimate.py): %s; %d emsal, medyan %s TL." % (
-        rule, len(kept), f(round(est, -2)))
+    est, rule, used, kept, notes, P = estimate(rows, t, nbs)
+    notes = notes0 + notes
+    fmt = lambda v: f"{v:,.0f}".replace(",", ".")
+    factors = {"%s: %s → %s" % (LABEL[f], VAL_TR[x], VAL_TR[y]): (round(k - 1, 3), src)
+               for (f, x, y), (k, src) in P.cache.items()}
+    src = "Kira emsal yöntemi (scripts/rent_estimate.py): %s; %d emsal, farklar yakındaki " \
+          "ilanlardan ölçüldü; medyan %s TL." % (rule, len(kept), fmt(round(est, -2)))
     if a.json:
         print(json.dumps({"estimate": round(est, -2), "rule": rule, "n_used": len(kept),
                           "n_dropped": len(used) - len(kept), "notes": notes,
-                          "source_text": src,
-                          "comps": [{"url": u[0]["url"] or u[0]["id"], "mahalle": u[0]["mahalle"],
-                                     "rent": u[0]["rent"], "net": u[0]["net"],
-                                     "age": u[0]["age"], "adjusted": round(u[1], -2),
-                                     "kept": u in kept} for u in used]},
+                          "factors": factors, "source_text": src,
+                          "comps": [{"url": u[0]["url"] or u[0]["id"], "rent": u[0]["rent"],
+                                     "net": u[0]["net"], "adjusted": round(u[1], -2),
+                                     "kept": u[4]} for u in used]},
                          ensure_ascii=False, indent=1))
         return
     print("KİRA TAHMİNİ: %s TL/ay   (%s; %d emsal, %d aykırı atıldı)" % (
-        f(round(est, -2)), rule, len(kept), len(used) - len(kept)))
+        fmt(round(est, -2)), rule, len(kept), len(used) - len(kept)))
     for n in notes:
         print("  not: " + n)
-    print("\n  %-9s %-14s %5s %6s  %-9s  %s" % ("kira", "mahalle", "m²", "yaş", "→ hedefe", "ilan"))
-    for u in sorted(used, key=lambda u: u[1]):
-        r, adj = u[0], u[1]
-        print("  %-9s %-14s %5.0f %6s  %-9s  %s%s" % (
-            f(r["rent"]), r["mahalle"][:14], r["net"], r["age"], f(adj), r["url"] or r["id"],
-            "" if u in kept else "  (aykırı, atıldı)"))
+    print("\nKULLANILAN FARKLAR (yakındaki benzer ilanlardan):")
+    for k, (v, s) in factors.items():
+        print("  %-34s %+4.0f%%   (%s)" % (k, v * 100, s))
+    print("\n  %-9s %5s  %-9s  %-48s %s" % ("kira", "m²", "→ hedefe", "uygulanan farklar", "ilan"))
+    for r, adj, steps, lf, ok in sorted(used, key=lambda u: u[1]):
+        desc = ", ".join("%s %+.0f%%" % (LABEL[f], (k - 1) * 100) for f, _, _, k, _ in steps)
+        if lf != 1.0:
+            desc += (", " if desc else "") + "konum %+.0f%%" % ((lf - 1) * 100)
+        print("  %-9s %5.0f  %-9s  %-48s %s%s" % (fmt(r["rent"]), r["net"], fmt(adj),
+                                                desc[:48] or "-", r["url"] or r["id"],
+                                                "" if ok else "  (aykırı, atıldı)"))
     print('\n--source "rent=%s"' % src)
 
 

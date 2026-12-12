@@ -34,11 +34,16 @@ to the script with `--source key="Source, date"`.
   floor, site/residence, furnishing and any stated rent before asking the user.
 - Keep the target's asking price. Never replace it with an area average.
 - **Estimate the rent with `scripts/rent_estimate.py`, not with a plain average.** Listings rarely
-  match the target one-to-one (age, furnishing, floor, size), but they show what raises or lowers
-  rent. The script moves every comparable to the target's features with fixed, rounded factors
-  measured on 205 Kağıthane listings (Dec 2026): building 0–5 years +5%, 16+ years −15% (vs 6–15);
-  furnished +20%; parking or site +10%; elevator +5%; kot −15%, bahçe −10%, giriş/çatı −5%;
-  rent ∝ (net m²)^0.5. Then it takes the median and drops comps more than 30% from it.
+  match the target one-to-one, but they show what raises or lowers rent. For every feature where a
+  comparable differs from the target (building age, furnishing, elevator, parking/site, floor type),
+  the script measures that difference from nearby listings that differ only in that feature: first
+  in the same mahalle, then with the neighbours, then in all data. A few pairs are noisy, so the
+  local figure is blended with a default in proportion to the number of pairs; with none, the
+  default is used and flagged. Size is adjusted with rent ∝ (net m²)^0.5. The median of the moved
+  comparables is the estimate; comps more than 30% away are dropped.
+- Record each field from the listing; leave it out when the page does not show it (unknown is not
+  "no"). Unknowns take the mahalle's most common value. A list-page "eşyalı" appears in the title
+  when true, so a title without it counts as unfurnished.
 - Which listings: same mahalle and room count if there are at least 5; otherwise add neighbouring
   mahalleler (`--neighbors`, nearest first), scaled by the rent-per-m² ratio between the two
   mahalleler. Collect from more than one platform (e.g. Hepsiemlak + Emlakjet), same date.

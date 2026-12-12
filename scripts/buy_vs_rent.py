@@ -29,6 +29,7 @@ Bu script girdiyi doğrular ve RAPORU KENDİSİ biçimlendirir. Raporu yeniden y
 Hatalı girdide script'i düzenlemeyin; argümanları düzeltip yeniden çalıştırın.
 """
 import argparse
+import copy
 import json
 import math
 import os
@@ -220,6 +221,60 @@ def run_scenario(a, n, cycle):
             "hurdles": hs, "verdict": verdict, "margin": margin, "diff": diff}
 
 
+SP_GRID = [round(0.02 + 0.005 * i, 3) for i in range(17)]      # grafik: S&P dolar reel %2–%10
+SP_TILES = (0.03, 0.07, 0.09)                                    # senaryo kutucukları
+
+
+def main_diff(a):
+    """Ana senaryoda (5. yıl) S&P getirisine göre 10 yıl sonra alıcı − kiracı fonksiyonu."""
+    infl, real = paths(a, MAIN_SCENARIO)
+    prp = target(a, MAIN_SCENARIO, a.pr_cycle)
+    ry = best_refi(a, infl, real, prp)
+
+    def f(sp):
+        r = simulate(a, infl, real, ry, sp, prp)
+        return r["buyer"] - r["renter"]
+    return f
+
+
+def break_even(a, field):
+    """Ana senaryoda, S&P tarihsel getiride berabere kalınan fiyat ya da kira (yoksa None)."""
+    base = getattr(a, field)
+
+    def g(v):
+        b = copy.copy(a)
+        setattr(b, field, v)
+        return main_diff(b)(a.stock_usd_real)
+    lo, hi = base * 0.2, base * 3
+    glo, ghi = g(lo), g(hi)
+    if glo * ghi > 0:
+        return None
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        gm = g(mid)
+        if (gm > 0) == (glo > 0):
+            lo, glo = mid, gm
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def insights(a):
+    """Raporun üst kısmı: grafik eğrileri, makul fiyat, başa baş kira, senaryo kutucukları."""
+    f = main_diff(a)
+    out = {"xs": SP_GRID, "mid": [f(x) for x in SP_GRID], "lo": None, "hi": None,
+           "tiles": {x: f(x) for x in SP_TILES},
+           "be_price": break_even(a, "price"), "be_rent": break_even(a, "rent")}
+    if a.rent_range:
+        for k, r in zip(("lo", "hi"), a.rent_range):
+            b = copy.copy(a)
+            b.rent = r
+            fb = main_diff(b)
+            out[k] = [fb(x) for x in SP_GRID]
+            out["tiles_" + k] = {x: fb(x) for x in SP_TILES}
+    return out
+
+
 # ───────────────────────────────── doğrulama ─────────────────────────────────
 def validate(a):
     e = []
@@ -233,6 +288,8 @@ def validate(a):
     if not (-0.5 < a.infl_long < 3): e.append("--infl-long ondalık yıllık enflasyon olmalı (ör. 0.20)")
     if not (3 <= a.pr_segment_now <= 60):
         e.append("--pr-segment-now yıl cinsinden olmalı (benzer evlerin fiyatı / yıllık kirası, ör. 17.0); scripts/segment_ratio.py ile hesaplayın")
+    if a.rent_range and not (len(a.rent_range) == 2 and 0 < a.rent_range[0] <= a.rent <= a.rent_range[1]):
+        e.append("--rent-range 'alt,üst' biçiminde olmalı ve --rent bu aralıkta olmalı (ör. 35600,42100)")
     if not (0.5 <= a.pr_cycle <= 3):
         e.append("--pr-cycle 0.5–3 aralığında olmalı (varsayılanı kullanın: data/pr_cycle.json)")
     if not (0 <= a.buy_tx_cost < 0.5): e.append("--buy-tx-cost [0, 0.5) aralığında olmalı")
@@ -272,6 +329,9 @@ TXT = {
         "sec_home": "EV VE KREDİ", "price": "Fiyat", "rent": "Kira", "permo": "/ay", "pr": "Fiyat/kira", "yr": "yıl",
         "norm": "Segment oranı", "EXP": "PAHALI", "CHP": "UCUZ", "NRM": "NORMAL", "start": "Başlangıç parası",
         "prem": lambda p, s: f"benzerlerinden {p} {'ucuz' if s == 'UCUZ' else 'pahalı'}" if s != "NORMAL" else "benzerleriyle aynı",
+        "fair": "Makul fiyat", "be_rent": "Başa baş kira", "upto": lambda x: f"{x} TL'ye kadar",
+        "vs_list": lambda p, below: f"ilan fiyatının {p} {'altı' if below else 'üstü'}",
+        "na": "aralık dışında",
         "pmt": "Aylık taksit", "fixed": lambda m, r: f"(sabit, {m} ay, {r}/ay)", "ratio": "Taksit / gelir",
         "budget": "Konut bütçesi", "budget_v": lambda p: f"gelirin {p}'i",
         "sec_res": lambda h: f"SONUÇ (bugünün parasıyla, {h} yıl)", "r_norm": "Faiz normale dönüş",
@@ -312,6 +372,9 @@ TXT = {
         "sec_home": "HOME AND MORTGAGE", "price": "Price", "rent": "Rent", "permo": "/mo", "pr": "Price/rent", "yr": "yrs",
         "norm": "Segment ratio", "EXP": "EXPENSIVE", "CHP": "CHEAP", "NRM": "FAIR", "start": "Starting money",
         "prem": lambda p, s: f"{p} {'cheaper' if s == 'CHEAP' else 'more expensive'} than similar homes" if s != "FAIR" else "in line with similar homes",
+        "fair": "Fair price", "be_rent": "Break-even rent", "upto": lambda x: f"up to {x} TL",
+        "vs_list": lambda p, below: f"{p} {'below' if below else 'above'} the asking price",
+        "na": "out of range",
         "pmt": "Monthly payment", "fixed": lambda m, r: f"(fixed, {m} months, {r}/mo)", "ratio": "Payment/income",
         "budget": "Housing budget", "budget_v": lambda p: f"{p} of income",
         "sec_res": lambda h: f"RESULT (today's money, {h} years)", "r_norm": "Rates normalize",
@@ -402,7 +465,7 @@ def assumption_rows(a, sources):
     return rows
 
 
-def report(a, results, sens, sources):
+def report(a, results, sens, sources, ins):
     t = TXT[LANG]
     V = lambda v: t["RENT"] if v == "KİRALA" else t["BUY"]
     main = next(r for r in results if r["n"] == MAIN_SCENARIO)
@@ -431,6 +494,11 @@ def report(a, results, sens, sources):
     out.append(line(title=t["sec_home"]))
     out.append(f"{t['price']:<17}{tl(a.price):<17}{t['rent']:<16}{tl(a.rent)}{t['permo']}")
     out.append(f"{t['pr']:<17}{(num(pr_now) + ' ' + t['yr']):<17}{t['norm']:<16}{num(a.pr_segment_now)} {t['yr']} → {t['prem'](pct(abs(prem), 0), status)}")
+    bp, br = ins["be_price"], ins["be_rent"]
+    out.append(f"{t['fair']:<17}{(t['upto'](mn(bp)) if bp else t['na']):<17}{t['be_rent']:<16}"
+               f"{(tl(round(br, -2)) + t['permo']) if br else t['na']}")
+    if bp:
+        out.append(f"{'':<17}({t['vs_list'](pct(abs(1 - bp / a.price), 0), bp < a.price)}, S&P {pct(a.stock_usd_real, 0)})")
     out.append(f"{t['start']:<17}{tl(upfront):<17}{t['pmt']:<16}{tl(pmt)}")
     out.append(f"{'':<50}{t['fixed'](a.term * 12, pct(a.mortgage_monthly, 2))}")
     if a.monthly_income:
@@ -532,8 +600,23 @@ table.ft tr.sub td{font-size:13px;color:#667085;font-weight:500}
 .list li.u{font-weight:700}
 .sx{margin:12px 16px 0;font-size:12.5px;color:var(--muted)}
 .sv{margin:0 16px 12px;font-size:13px;font-weight:700}
+.head{font-size:19px;font-weight:650;line-height:1.45;margin:0 0 16px;max-width:860px}
+.tiles2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.tl{border:1px solid #e4e7ec;border-radius:12px;padding:14px 16px}
+.tl small{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tl b{display:block;font-size:28px;margin-top:6px;font-variant-numeric:tabular-nums}
+.tl i{display:block;font-style:normal;font-size:13px;color:#475467;margin-top:4px}
+.cw{position:relative;height:300px;padding:8px 8px 0}.cw canvas{width:100%;height:100%;display:block;cursor:crosshair}
+.ro{margin:4px 16px 12px;font-size:14px;font-weight:600;min-height:20px;font-variant-numeric:tabular-nums}
+.sts{display:grid;grid-template-columns:repeat(3,1fr)}
+.st{padding:14px 16px;border-right:1px solid #eaecf0}.st:last-child{border-right:0}
+.st small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.st b{display:block;font-size:19px;margin-top:6px}.st.buy b{color:#067647}.st.rent b{color:#b93815}
+.st i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
+.det{margin:8px 0 14px}.det summary{cursor:pointer;font-weight:700;font-size:14px;color:#344054;padding:10px 0}
+.det[open] summary{margin-bottom:10px}
 .foot{font-size:12px;color:var(--muted);line-height:1.55;border-top:1px solid #eee;padding-top:12px;margin-top:4px}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(2){border-right:0}.kpi:nth-child(-n+2){border-bottom:1px solid #eaecf0}}
+@media(max-width:760px){.tiles2,.sts{grid-template-columns:1fr}.st{border-right:0;border-bottom:1px solid #eaecf0}.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(2){border-right:0}.kpi:nth-child(-n+2){border-bottom:1px solid #eaecf0}}
 """
 
 HTXT = {
@@ -544,7 +627,19 @@ HTXT = {
            "fixed": lambda m: f"sabit, {m} ay", "tbl": "Senaryolar", "tblr": "Faizin normale dönüş hızına göre",
            "col": "Normale dönüş", "main": "ANA", "hz": "Eşik getiri", "inp": "Ev ve kredi",
            "ass": "Varsayımlar ve kaynaklar", "sens": "Faiz düşünce ev ne kadar değerlenir?", "sensr": "Oran katsayısı · ana senaryo",
-           "warn": "Uyarılar"},
+           "warn": "Uyarılar",
+           "head_rent": lambda h, b: f"Kiralayıp yatırım yapmak önde: kiracının öne geçmesi için S&P'nin yılda {h} reel getirmesi yetiyor (tarihsel ~{b}).",
+           "head_buy": lambda h, b: f"Almak önde: kiracının öne geçmesi için S&P'nin yılda {h} reel getirmesi gerekiyor (tarihsel ~{b}).",
+           "t_fair": "Almak için mantıklı fiyat", "t_rent": "Bu evin kira karşılığı",
+           "fair_v": lambda x: f"{x} TL'ye kadar", "rent_v": lambda x: f"~{x}/ay",
+           "rent_sub": lambda n, lo, hi: " · ".join(x for x in (f"{n} emsal" if n else "", f"aralık {lo}–{hi}" if lo else "") if x),
+           "chart": "Sonuç neye bağlı?", "chart_r": "10 yıl sonra alıcı − kiracı · bugünün TL'si · ana senaryo",
+           "x": "S&P 500 yıllık reel getiri (dolar)", "z_buy": "Almak önde", "z_rent": "Kiralamak önde",
+           "dot": "başa baş", "band": "kira aralığı", "hist": "tarihsel ort.",
+           "ro_b": "Alıcı {d} önde", "ro_r": "Kiracı {d} önde", "ro_sp": "S&P yılda {x}",
+           "tiles": "S&P'ye göre üç senaryo", "tile_l": {0.03: "kötü", 0.07: "tarihsel ortalama", 0.09: "iyi"},
+           "ahead_b2": lambda d: f"Alıcı {d} önde", "ahead_r2": lambda d: f"Kiracı {d} önde",
+           "details": "Detaylar: faiz senaryoları, varsayımlar, kaynaklar"},
     "en": {"page": "Buy vs Rent in Türkiye — Report", "h": "🏠 Buy a Home or Rent and Invest?",
            "sub": "All amounts in today's TL (inflation-adjusted).", "sum": "Result",
            "sumr": "Main scenario · rates normalize in year 5", "gap": "Wealth gap", "today": "in today's TL",
@@ -552,11 +647,66 @@ HTXT = {
            "fixed": lambda m: f"fixed, {m} months", "tbl": "Scenarios", "tblr": "By how fast rates normalize",
            "col": "Normalizes", "main": "MAIN", "hz": "Hurdle return", "inp": "Home and mortgage",
            "ass": "Assumptions and sources", "sens": "How much do homes gain when rates fall?", "sensr": "Ratio multiplier · main scenario",
-           "warn": "Warnings"},
+           "warn": "Warnings",
+           "head_rent": lambda h, b: f"Renting and investing is ahead: the renter wins if the S&P returns more than {h} real a year (historical ~{b}).",
+           "head_buy": lambda h, b: f"Buying is ahead: the renter would need the S&P to return {h} real a year (historical ~{b}).",
+           "t_fair": "Sensible price to buy", "t_rent": "This home's rent",
+           "fair_v": lambda x: f"up to {x} TL", "rent_v": lambda x: f"~{x}/mo",
+           "rent_sub": lambda n, lo, hi: " · ".join(x for x in (f"{n} comparables" if n else "", f"range {lo}–{hi}" if lo else "") if x),
+           "chart": "What does the result depend on?", "chart_r": "Buyer − renter after 10 years · today's TL · main scenario",
+           "x": "S&P 500 annual real return (USD)", "z_buy": "Buying ahead", "z_rent": "Renting ahead",
+           "dot": "break-even", "band": "rent range", "hist": "historical avg.",
+           "ro_b": "Buyer ahead by {d}", "ro_r": "Renter ahead by {d}", "ro_sp": "S&P {x} a year",
+           "tiles": "Three scenarios by S&P return", "tile_l": {0.03: "poor", 0.07: "historical average", 0.09: "good"},
+           "ahead_b2": lambda d: f"Buyer ahead by {d}", "ahead_r2": lambda d: f"Renter ahead by {d}",
+           "details": "Details: rate scenarios, assumptions, sources"},
 }
 
 
-def _html_card(a, results, sens, sources):
+def _hero(a, main, ins, E):
+    """Üst kısım: başlık cümlesi, makul fiyat ve kira kutucukları, grafik, üç senaryo."""
+    t, h = TXT[LANG], HTXT[LANG]
+    hz, sat = main["hurdles"][1.0]
+    if sat:
+        head = t["sat_hi"] if hz >= REALISTIC_MAX else t["sat_lo"]
+    else:
+        head = (h["head_buy"] if hz >= a.stock_usd_real else h["head_rent"])(pct(hz), pct(a.benchmark, 0))
+    bp, br = ins["be_price"], ins["be_rent"]
+    pr_now, prem, status = premium(a, t)
+    fair_v = h["fair_v"](mn(bp)) if bp else t["na"]
+    fair_s = (t["vs_list"](pct(abs(1 - bp / a.price), 0), bp < a.price) + " · ") if bp else ""
+    fair_s += t["prem"](pct(abs(prem), 0), status)
+    rlo, rhi = a.rent_range or (None, None)
+    rent_s = h["rent_sub"](a.rent_n, tl(round(rlo, -2)) if rlo else None, tl(round(rhi, -2)) if rhi else None)
+    if br:
+        rent_s += (" · " if rent_s else "") + f"{t['be_rent'].lower() if LANG == 'tr' else t['be_rent']}: {tl(round(br, -2))}"
+    tiles = ""
+    for x in SP_TILES:
+        d = ins["tiles"][x]
+        rng = ""
+        if ins.get("tiles_lo"):
+            a1, a2 = sorted((ins["tiles_lo"][x], ins["tiles_hi"][x]))
+            rng = f"<i>{mn(a1)} … {mn(a2)}</i>"
+        cls = "buy" if d >= 0 else "rent"
+        lab = (h["ahead_b2"] if d >= 0 else h["ahead_r2"])(mn(abs(d)))
+        tiles += (f"<div class='st {cls}'><small>{E(h['ro_sp'].format(x=pct(x, 0)))} · {E(h['tile_l'][x])}</small>"
+                  f"<b>{E(lab)}</b>{rng}</div>")
+    data = {"xs": ins["xs"], "mid": ins["mid"], "lo": ins["lo"], "hi": ins["hi"],
+            "be": None if sat else hz, "hist": a.benchmark, "lang": LANG,
+            "t": {k: h[k] for k in ("x", "z_buy", "z_rent", "dot", "band", "hist", "ro_b", "ro_r", "ro_sp")}}
+    return f"""<p class="head">{E(head)}</p>
+<div class="tiles2">
+ <div class="tl"><small>{E(h['t_fair'])}</small><b>{E(fair_v)}</b><i>{E(fair_s)}</i></div>
+ <div class="tl"><small>{E(h['t_rent'])}</small><b>{E(h['rent_v'](tl(round(a.rent, -2))))}</b><i>{E(rent_s)}</i></div>
+</div>
+<div class="panel"><div class="ph"><span>{E(h['chart'])}</span><em>{E(h['chart_r'])}</em></div>
+ <div class="cw"><canvas class="bvchart" data-c='{E(json.dumps(data, ensure_ascii=False))}'></canvas></div>
+ <p class="ro"></p></div>
+<div class="panel"><div class="ph"><span>{E(h['tiles'])}</span><em>{E(HTXT[LANG]['today'])}</em></div><div class="sts">{tiles}</div></div>
+"""
+
+
+def _html_card(a, results, sens, sources, ins):
     from html import escape as E
     t, h = TXT[LANG], HTXT[LANG]
     main = next(r for r in results if r["n"] == MAIN_SCENARIO)
@@ -627,6 +777,8 @@ def _html_card(a, results, sens, sources):
     return f"""<div class="card lv" data-lang="{LANG}" data-title="{E(h['page'])}">
 <div class="top"><div><h2>{h['h']}</h2><p class="sub">{(title + ' · ') if title else ''}{h['sub']}</p></div>
 <div class="lang"><button data-set="tr">TR</button><button data-set="en">EN</button></div></div>
+{_hero(a, main, ins, E)}
+<details class="det"><summary>{E(h['details'])}</summary>
 <div class="grid">
 <div>
  <div class="panel"><div class="ph"><span>{h['inp']}</span></div><div class="kv">{kv_home}</div></div>
@@ -646,26 +798,81 @@ def _html_card(a, results, sens, sources):
  <div class="panel"><div class="ph"><span>{h['warn']}</span></div>{warn_html}</div>
 </div>
 </div>
+</details>
 <div class="foot">{stock_note} Model v{VERSION}. {E(t['end'])}</div>
 </div>
 """
 
 
-def html_report(a, results, sens, sources):
+CHART_JS = r"""<script>
+function drawAll(){document.querySelectorAll('canvas.bvchart').forEach(function(c){if(c.offsetParent!==null)bvDraw(c)})}
+function bvDraw(cv){
+ var D=JSON.parse(cv.getAttribute('data-c')),T=D.t,tr=D.lang==='tr';
+ function nf(x,d){return x.toLocaleString(tr?'tr-TR':'en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+ function pc(x){return tr?'%'+nf(x*100,1):nf(x*100,1)+'%'}
+ function mm(x){return nf(Math.abs(x)/1e6,1)+'M'}
+ var dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+ var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ var L=58,Rm=16,Tp=12,B=54,pw=W-L-Rm,ph=H-Tp-B,xs=D.xs,n=xs.length;
+ var all=D.mid.concat(D.lo||[],D.hi||[],[0]),y0=Math.min.apply(null,all),y1=Math.max.apply(null,all),pad=(y1-y0)*.08||1e6;y0-=pad;y1+=pad;
+ function X(x){return L+(x-xs[0])/(xs[n-1]-xs[0])*pw}function Y(y){return Tp+(y1-y)/(y1-y0)*ph}
+ function base(){
+  g.clearRect(0,0,W,H);var z=Y(0);
+  g.fillStyle='#ecfdf3';g.fillRect(L,Tp,pw,Math.max(0,Math.min(ph,z-Tp)));
+  g.fillStyle='#fef3f2';g.fillRect(L,Math.max(Tp,z),pw,Math.max(0,Tp+ph-Math.max(Tp,z)));
+  g.font='600 12px system-ui,sans-serif';g.textBaseline='top';
+  if(z>Tp+18){g.fillStyle='#067647';g.fillText(T.z_buy,L+8,Tp+6)}
+  if(z<Tp+ph-18){g.fillStyle='#b93815';g.textBaseline='bottom';g.fillText(T.z_rent,L+8,Tp+ph-6)}
+  g.strokeStyle='#d0d5dd';g.lineWidth=1;g.beginPath();g.moveTo(L,z);g.lineTo(L+pw,z);g.stroke();
+  g.fillStyle='#667085';g.font='12px system-ui,sans-serif';g.textAlign='right';g.textBaseline='middle';
+  var raw=(y1-y0)/5,mg=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(function(k){return k*mg}).filter(function(k){return k>=raw})[0],dd=Math.abs(st/1e6-Math.round(st/1e6))>1e-9?1:0;
+  for(var v=Math.ceil(y0/st)*st;v<=y1;v+=st){if(Math.abs(v)<st/1e6)v=0;g.fillText(v===0?'0':(v<0?'-':'')+nf(Math.abs(v)/1e6,dd)+'M',L-8,Y(v));
+   g.strokeStyle='rgba(16,24,40,.06)';g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke()}
+  g.textAlign='center';g.textBaseline='top';
+  for(var k=0;k<n;k+=2){g.fillText(pc(xs[k]).replace(tr?',0':'.0',''),X(xs[k]),Tp+ph+6)}
+  g.fillStyle='#98a2b3';g.font='11px system-ui,sans-serif';g.fillText('▲ '+T.hist,X(D.hist),Tp+ph+20);
+  g.fillStyle='#667085';g.font='12px system-ui,sans-serif';g.fillText(T.x,L+pw/2,Tp+ph+36);
+  if(D.lo&&D.hi){g.fillStyle='rgba(23,92,211,.12)';g.beginPath();
+   for(var i=0;i<n;i++){var p=[X(xs[i]),Y(D.lo[i])];i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}
+   for(var i=n-1;i>=0;i--)g.lineTo(X(xs[i]),Y(D.hi[i]));g.closePath();g.fill()}
+  g.strokeStyle='#175cd3';g.lineWidth=2.5;g.beginPath();
+  for(var i=0;i<n;i++){i?g.lineTo(X(xs[i]),Y(D.mid[i])):g.moveTo(X(xs[i]),Y(D.mid[i]))}g.stroke();
+  if(D.be!==null&&D.be>=xs[0]&&D.be<=xs[n-1]){var bx=X(D.be),by=Y(0);
+   g.fillStyle='#fff';g.strokeStyle='#101828';g.lineWidth=2;g.beginPath();g.arc(bx,by,6,0,7);g.fill();g.stroke();
+   g.fillStyle='#101828';g.font='700 12px system-ui,sans-serif';g.textAlign=bx>L+pw-90?'right':'left';g.textBaseline='bottom';
+   g.fillText(pc(D.be)+' · '+T.dot,bx+(bx>L+pw-90?-10:10),by-8)}
+ }
+ function at(arr,x){var t=(x-xs[0])/(xs[1]-xs[0]),i=Math.max(0,Math.min(n-2,Math.floor(t))),f=t-i;return arr[i]+(arr[i+1]-arr[i])*f}
+ var ro=cv.parentNode.parentNode.querySelector('.ro');
+ function read(x){var v=at(D.mid,x),s=T.ro_sp.replace('{x}',pc(x))+' → '+(v>=0?T.ro_b:T.ro_r).replace('{d}',mm(v));
+  if(D.lo&&D.hi){var a=at(D.lo,x),b=at(D.hi,x);s+='  ('+T.band+': '+(Math.min(a,b)<0?'-':'')+mm(Math.min(a,b))+' … '+(Math.max(a,b)<0?'-':'')+mm(Math.max(a,b))+')'}
+  ro.textContent=s;ro.style.color=v>=0?'#067647':'#b93815'}
+ base();read(D.hist);
+ cv.onmousemove=function(e){var r=cv.getBoundingClientRect(),x=xs[0]+(e.clientX-r.left-L)/pw*(xs[n-1]-xs[0]);
+  x=Math.max(xs[0],Math.min(xs[n-1],x));base();g.strokeStyle='#344054';g.setLineDash([4,4]);g.lineWidth=1;
+  g.beginPath();g.moveTo(X(x),Tp);g.lineTo(X(x),Tp+ph);g.stroke();g.setLineDash([]);
+  g.fillStyle='#175cd3';g.beginPath();g.arc(X(x),Y(at(D.mid,x)),4,0,7);g.fill();read(x)};
+ cv.onmouseleave=function(){base();read(D.hist)};
+}
+</script>"""
+
+
+def html_report(a, results, sens, sources, ins):
     global LANG
     first = LANG
     cards = []
     for lg in (first, "en" if first == "tr" else "tr"):
         LANG = lg
-        cards.append(_html_card(a, results, sens, sources))
+        cards.append(_html_card(a, results, sens, sources, ins))
     LANG = first
-    js = """<script>
+    js = CHART_JS + """<script>
 (function(){var d=document.documentElement.getAttribute('data-default'),l=d;
 try{var s=localStorage.getItem('bvr_lang');if(s==='tr'||s==='en')l=s}catch(e){}
 function show(x){document.querySelectorAll('.lv').forEach(function(c){var on=c.getAttribute('data-lang')===x;c.style.display=on?'':'none';
  if(on)document.title=c.getAttribute('data-title');c.querySelectorAll('.lang button').forEach(function(b){b.className=b.getAttribute('data-set')===x?'on':''})});
  document.documentElement.lang=x;try{localStorage.setItem('bvr_lang',x)}catch(e){}}
-document.querySelectorAll('.lang button').forEach(function(b){b.onclick=function(){show(b.getAttribute('data-set'))}});show(l)})();
+document.querySelectorAll('.lang button').forEach(function(b){b.onclick=function(){show(b.getAttribute('data-set'));drawAll()}});show(l);drawAll();
+window.addEventListener('resize',drawAll)})();
 </script>"""
     return (f'<!doctype html>\n<html lang="{first}" data-default="{first}"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{HTXT[first]["page"]}</title>'
@@ -697,6 +904,8 @@ def main():
     p.add_argument("--benchmark", type=float, default=0.07, help="S&P tarihsel dolar reel getiri referansı")
     p.add_argument("--monthly-income", type=float, default=None)
     p.add_argument("--budget-pct", type=float, default=0.5, help="Gelirin konut+yatırıma ayrılan payı")
+    p.add_argument("--rent-range", type=str, default=None, help="Kira tahmininin aralığı 'alt,üst' (ör. iki okumanın kirası); grafikte bant olarak çizilir")
+    p.add_argument("--rent-n", type=int, default=None, help="Kira tahminindeki emsal sayısı (raporda gösterilir)")
     p.add_argument("--title", type=str, default="")
     p.add_argument("--source", action="append", default=[], help="anahtar=kaynak; anahtarlar: mortgage, inflation, real_normal, fx, rent, pr_segment, pr_cycle, growth, costs")
     p.add_argument("--warning", action="append", default=[], help="Rapora eklenecek uyarı")
@@ -706,6 +915,10 @@ def main():
     a = p.parse_args()
     global LANG
     LANG = a.lang
+    try:
+        a.rent_range = [float(x) for x in a.rent_range.split(",")] if a.rent_range else None
+    except ValueError:
+        a.rent_range = [-1]
     validate(a)
     a.cycle_src = "İGD İstanbul kira çarpanı 1988–2026: 2010–2019 ort. / 2026 (data/pr_cycle.json)"
     a.annual_nominal = (1 + a.mortgage_monthly) ** 12 - 1
@@ -714,6 +927,7 @@ def main():
     results = [run_scenario(a, n, a.pr_cycle) for n in SCENARIOS]
     cycles = sorted({CYCLE["low"], a.pr_cycle, CYCLE["high"]})
     sens = [(c, run_scenario(a, MAIN_SCENARIO, c)) for c in cycles]
+    ins = insights(a)
 
     if a.json:
         def pack(r):
@@ -724,14 +938,17 @@ def main():
         pr_now, prem, _ = premium(a, TXT[LANG])
         print(json.dumps({"version": VERSION, "pr_now": pr_now, "pr_segment_now": a.pr_segment_now,
                           "listing_premium": prem, "pr_cycle": a.pr_cycle,
+                          "break_even_price": ins["be_price"], "break_even_rent": ins["be_rent"],
+                          "curve": {"sp_usd_real": ins["xs"], "buyer_minus_renter": ins["mid"],
+                                    "low_rent": ins["lo"], "high_rent": ins["hi"]},
                           "scenarios": [pack(r) for r in results],
                           "sensitivity_pr_cycle": [{"pr_cycle": c, **pack(r)} for c, r in sens]},
                          ensure_ascii=False, indent=2))
         return
-    print(report(a, results, sens, sources))
+    print(report(a, results, sens, sources, ins))
     if a.html:
         with open(a.html, "w", encoding="utf-8") as fh:
-            fh.write(html_report(a, results, sens, sources))
+            fh.write(html_report(a, results, sens, sources, ins))
         print(f"\nHTML: {a.html}")
 
 

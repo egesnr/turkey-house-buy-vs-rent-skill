@@ -156,7 +156,7 @@ From this skill's folder:
 python3 scripts/buy_vs_rent.py \
   --price 8000000 --rent 30000 \
   --mortgage-monthly 0.026 --infl-now 0.30 --infl-long 0.20 \
-  --pr-segment-now 17.2 --fx-gap 0.07 \
+  --pr-segment-now 17.2 --fx-gap 0.07 --rent-range 27500,32500 --rent-n 12 \
   --title "Kadıköy, 3+1, 12 yaşında bina" \
   --source mortgage="Banka X, 07.12.2026" \
   --source inflation="TÜİK Kasım 2026; 10Y DİBS ve TÜFE'ye endeksli DİBS, 19.11.2026" \
@@ -166,8 +166,14 @@ python3 scripts/buy_vs_rent.py \
   --html report.html
 ```
 
-Always pass `--html report.html`: it writes the same result as a visual dashboard (summary, scenario
-table, inputs with sources, sensitivity, warnings) with a built-in TR / EN switch. Free text you pass
+Always pass `--html report.html`. The page opens with a one-sentence verdict, two tiles (the sensible
+price to buy = price at which buyer and renter tie with the S&P at its historical return, and this
+home's rent with comparable count, range and break-even rent), a "what does it depend on" chart
+(buyer − renter after 10 years against the S&P real USD return, with the rent range as a band and the
+break-even point marked) and three scenario tiles (S&P 3% / 7% / 9%); the scenario table, assumptions,
+sources, sensitivity and warnings sit under "Details". TR / EN switch built in. Pass the rent
+estimate's range and comparable count with `--rent-range LOW,HIGH --rent-n N` (for an ambiguous
+feature, the two readings' rents); without them the band and count are left out. Free text you pass
 (`--title`, `--source`, `--warning`) is shown as written, so write it in the user's language. `--lang en` prints the report in English (default `tr`); use the language the user writes in.
 `--warning "..."` adds a line to the report's warnings. `--json` prints machine-readable results instead
 of the report. If the script prints `HATA:`, fix the arguments and rerun. Never edit the script.
